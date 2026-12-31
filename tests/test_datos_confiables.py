@@ -216,3 +216,16 @@ assert "error" in calcular(30, 300, 300, comercial_pct=100)
 assert calcular(30, 10, 300, flete_usd_tn=20)["rinde_indiferencia_qq"] is None
 assert calcular(30, 300, 300)["no_incluido"] == ["alquiler", "flete", "comercialización"]
 print("Margen: OK")
+
+# ── Peso del camión ──────────────────────────────────────────
+from data.peso import controlar
+
+assert controlar("S1-D2-D2", 15, None)["carga_maxima_t"] == 27
+assert controlar("S1-D2-D2", 15, 27)["estado"] == "DENTRO DEL LÍMITE"
+assert controlar("S1-D2-D2", 15, 27.5)["estado"] == "EN TOLERANCIA"
+p = controlar("S1-D2-D2", 15, 29)
+assert p["estado"] == "EXCEDIDO" and p["exceso_t"] == 2
+assert "error" in controlar("S1-D2-D2", None, 10)
+assert "error" in controlar("S1-D2-D2", 45, 0)
+assert "error" in controlar("otro", 15, 10)
+print("Peso: OK")
