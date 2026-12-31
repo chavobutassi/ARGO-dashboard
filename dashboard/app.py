@@ -53,6 +53,7 @@ except ImportError as e:
     ) from e
 
 from data.calidad import evaluar_fuentes
+from data.margen import calcular as calcular_margen
 from data.calendario import (CALENDARIO, FUENTE, MESES, URL as URL_CALENDARIO,
                              estado_cosecha, etapa, mes_actual)
 
@@ -238,6 +239,53 @@ CAMPOS_MANUALES = [
     ("man-ret-trigo",  "ret_trigo_pct"),
     ("man-ret-girasol", "ret_girasol_pct"),
 ]
+
+
+# ── Margen por hectárea (datos del usuario, guardados en su navegador) ──
+_CULTIVOS_MARGEN = ("soja", "maiz", "trigo", "girasol")
+_CAMPOS_MARGEN = [
+    ("rinde",    "Rinde",                 "qq/ha",    "obligatorio"),
+    ("precio",   "Precio neto",           "USD/tn",  "obligatorio"),
+    ("directos", "Costos directos",       "USD/ha",   "obligatorio"),
+    ("alquiler", "Alquiler",              "USD/ha",   "opcional"),
+    ("flete",    "Flete",                 "USD/tn",   "opcional"),
+    ("comercial", "Comercialización",     "% ingreso", "opcional"),
+]
+
+
+def _panel_margen() -> html.Div:
+    """Un juego de campos por cultivo, para no mezclar costos entre cultivos."""
+    def _campo(cultivo, clave, etiqueta, unidad, ayuda):
+        return html.Div(children=[
+            html.Div(f"{etiqueta} ({unidad})", style={
+                "fontSize": "10px", "color": COLORES["texto2"], "marginBottom": "4px"}),
+            dcc.Input(
+                id=f"margen-{cultivo}-{clave}", type="number", min=0, step="any",
+                debounce=True, placeholder=ayuda,
+                persistence=True, persistence_type="local",
+                style={"width": "100%", "fontSize": "12px", "padding": "6px 8px",
+                       "borderRadius": "6px", "boxSizing": "border-box",
+                       "border": f"1px solid {COLORES['borde']}",
+                       "backgroundColor": COLORES["fondo"], "color": COLORES["texto"]},
+            ),
+        ])
+
+    bloques = []
+    for cultivo in _CULTIVOS_MARGEN:
+        bloques.append(html.Div(id=f"margen-bloque-{cultivo}", children=[
+            html.Div(style={"display": "grid", "gap": "8px",
+                            "gridTemplateColumns": "repeat(auto-fill, minmax(140px, 1fr))"},
+                     children=[_campo(cultivo, *c) for c in _CAMPOS_MARGEN]),
+            html.Div(id=f"margen-resultado-{cultivo}", style={"marginTop": "12px"}),
+        ]))
+    return html.Div(style=_card(), children=[
+        html.Div(id="margen-titulo"),
+        html.Div("Calculá con tus números. Se guardan solo en este navegador. "
+                 "La pizarra local ya descuenta las retenciones: no las restes otra vez.",
+                 style={"fontSize": "10px", "color": COLORES["texto2"],
+                        "marginBottom": "10px"}),
+        *bloques,
+    ])
 
 
 # ── Valores manuales del panel agro (opcionales, persisten en el navegador) ──
@@ -867,6 +915,9 @@ app.layout = html.Div(
                             _panel_valores_manuales(),
                         ],
                     ),
+
+                    # ── MARGEN POR HECTÁREA ──────────────────
+                    _panel_margen(),
 
                     # ── ZONA 3 ANÁLISIS ──────────────────────
                     html.Div(style={
@@ -2779,6 +2830,65 @@ def _calendario(cultivo, mes, etiqueta):
                          style={"color": COLORES["texto2"]})],
                  style={"fontSize": "9px", "color": COLORES["texto2"], "marginTop": "4px"}),
     ])
+
+
+@app.callback(
+    [Output("margen-titulo", "children")]
+    + [Output(f"margen-bloque-{c}", "style") for c in _CULTIVOS_MARGEN],
+    Input("cultivo-selector", "value"),
+)
+def mostrar_margen_del_cultivo(cultivo):
+    cultivo = cultivo or "soja"
+    nombre = {"soja": "Soja", "maiz": "Maíz", "trigo": "Trigo", "girasol": "Girasol"}[cultivo]
+    return [_lbl(f"Margen por hectárea — {nombre}")] + [
+        {} if c == cultivo else {"display": "none"} for c in _CULTIVOS_MARGEN]
+
+
+def _vista_margen(r):
+    if "error" in r:
+        return html.Div(r["error"], style={"fontSize": "11px", "color": COLORES["texto2"]})
+
+    def _dato(etiqueta, valor, color=None):
+        return html.Div(style={"backgroundColor": COLORES["fondo"], "borderRadius": "8px",
+                               "padding": "8px 10px"}, children=[
+            html.Div(etiqueta, style={"fontSize": "10px", "color": COLORES["texto2"]}),
+            html.Div(valor, style={"fontSize": "15px", "fontWeight": "600",
+                                   "color": color or COLORES["texto"]}),
+        ])
+
+    color = COLORES["BAJO"] if r["margen_ha"] > 0 else COLORES["CRITICO"]
+    rinde = r["rinde_indiferencia_qq"]
+    nota = "Antes de impuestos y gastos financieros."
+    if r["no_incluido"]:
+        nota = f"No incluye {', '.join(r['no_incluido'])}. " + nota
+    return html.Div([
+        html.Div(style={"display": "grid", "gap": "8px",
+                        "gridTemplateColumns": "repeat(auto-fill, minmax(140px, 1fr))"},
+                 children=[
+            _dato("Margen por ha", f"USD {r['margen_ha']:,.0f}", color),
+            _dato("Retorno sobre costo",
+                  "N/D" if r["retorno_pct"] is None else f"{r['retorno_pct']} %", color),
+            _dato("Precio mínimo", f"USD {r['precio_indiferencia']:,.0f}/tn"),
+            _dato("Rinde mínimo", "No se alcanza" if rinde is None else f"{rinde} qq/ha"),
+            _dato("Ingreso por ha", f"USD {r['ingreso_ha']:,.0f}"),
+            _dato("Costo por ha", f"USD {r['costo_ha']:,.0f}"),
+        ]),
+        html.Div(nota, style={"fontSize": "10px", "color": COLORES["texto2"],
+                              "marginTop": "8px"}),
+    ])
+
+
+def _registrar_margen(cultivo):
+    @app.callback(
+        Output(f"margen-resultado-{cultivo}", "children"),
+        [Input(f"margen-{cultivo}-{c[0]}", "value") for c in _CAMPOS_MARGEN],
+    )
+    def _calcular(*valores):
+        return _vista_margen(calcular_margen(*valores))
+
+
+for _c in _CULTIVOS_MARGEN:
+    _registrar_margen(_c)
 
 
 # ── Valores manuales: cargar y guardar en el servidor ─────────
