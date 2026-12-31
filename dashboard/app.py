@@ -17,8 +17,14 @@ Abre:       http://localhost:8050
 import os
 import json
 import sys
+import time
 from pathlib import Path
 from datetime import datetime
+
+# El servidor corre en UTC: las horas en pantalla son las de la Argentina (UTC-3).
+os.environ["TZ"] = "<-03>3"
+if hasattr(time, "tzset"):          # no existe en Windows
+    time.tzset()
 
 import plotly.graph_objects as go
 import pandas as pd
@@ -240,6 +246,36 @@ CAMPOS_MANUALES = [
     ("man-ret-trigo",  "ret_trigo_pct"),
     ("man-ret-girasol", "ret_girasol_pct"),
 ]
+
+
+# ── Datos propios de logística (no hay fuente automática) ───
+def _panel_logistica() -> html.Div:
+    def _campo(id_, etiqueta):
+        return html.Div(children=[
+            html.Div(etiqueta, style={"fontSize": "10px", "color": COLORES["texto2"],
+                                      "marginBottom": "4px"}),
+            # Solo duran la pestaña abierta: un dato viejo no debe figurar como actual
+            dcc.Input(
+                id=id_, type="number", min=0, step="any", debounce=True,
+                placeholder="sin dato", persistence=True, persistence_type="session",
+                style={"width": "100%", "fontSize": "12px", "padding": "6px 8px",
+                       "borderRadius": "6px", "boxSizing": "border-box",
+                       "border": f"1px solid {COLORES['borde']}",
+                       "backgroundColor": COLORES["fondo"], "color": COLORES["texto"]},
+            ),
+        ])
+
+    return html.Div(id="sec-logistica", style=_card(), children=[
+        _lbl("Tus datos de logística"),
+        html.Div(style={"display": "grid", "gap": "8px",
+                        "gridTemplateColumns": "repeat(auto-fill, minmax(140px, 1fr))"},
+                 children=[_campo("log-camiones", "Camiones disponibles"),
+                           _campo("log-silo", "Capacidad libre en silo (t)")]),
+        html.Div("Cargalos con el dato de hoy; se borran al cerrar la pestaña. "
+                 "Los camiones definen la alerta de logística (menos de 5) y la "
+                 "crítica (menos de 2). El silo todavía no tiene nivel de alerta.",
+                 style={"fontSize": "10px", "color": COLORES["texto2"], "marginTop": "8px"}),
+    ])
 
 
 # ── Control de peso del camión ──────────────────────────────
@@ -955,6 +991,9 @@ app.layout = html.Div(
                         ],
                     ),
 
+                    # ── DATOS DE LOGÍSTICA ───────────────────
+                    _panel_logistica(),
+
                     # ── MARGEN POR HECTÁREA ──────────────────
                     _panel_margen(),
 
@@ -1155,6 +1194,8 @@ def actualizar_score_zona_label(data):
     Output("store-datasource",  "data"),
     Input("btn-analizar",  "n_clicks"),
     Input("auto-refresh",  "n_intervals"),
+    Input("log-camiones",  "value"),
+    Input("log-silo",      "value"),
     State("empresa-selector",  "value"),
     State("zona-selector",     "value"),
     State("cultivo-selector",  "value"),
@@ -1162,7 +1203,7 @@ def actualizar_score_zona_label(data):
     State("store-history",     "data"),
     prevent_initial_call=False,
 )
-def correr_analisis(n_clicks, n_intervals, empresa_id, zona, cultivo, campaña, history_data):
+def correr_analisis(n_clicks, n_intervals, camiones, silo, empresa_id, zona, cultivo, campaña, history_data):
 
     # ── Etiquetas legibles de zona/cultivo/campaña ────────────
     zona_labels = {
@@ -1214,6 +1255,11 @@ def correr_analisis(n_clicks, n_intervals, empresa_id, zona, cultivo, campaña, 
             lecturas = _conector.snapshot_a_lecturas(snap)
         except Exception as e:
             log.warning(f"Fallo al obtener datos ({e})")
+    # Datos propios: se suman solo si el usuario los cargó (0 es un dato válido)
+    for nombre, valor in (("camiones_disponibles", camiones),
+                          ("capacidad_silo_libre_tn", silo)):
+        if valor is not None and valor >= 0:
+            lecturas.append(LecturaIndicador(nombre, float(valor), fuente="manual"))
     fuentes = _origen_lecturas(emp.get("config_data", {}), lecturas)
 
     # ── Engine
@@ -2979,6 +3025,7 @@ def mostrar_atajos(cultivo):
         html.Div(style={"display": "flex", "gap": "6px", "flexWrap": "wrap"}, children=[
             _boton("Calendario", "sec-calendario"),
             _boton("Venta", "zona-agro-wrapper"),
+            _boton("Logística", "sec-logistica"),
             _boton("Margen", "sec-margen"),
             _boton("Peso camión", "sec-peso"),
         ]),
