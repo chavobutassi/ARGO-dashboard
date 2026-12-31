@@ -642,7 +642,7 @@ app.layout = html.Div(
     children=[
 
         # ── Header ──────────────────────────────────────────
-        html.Div(
+        html.Div(className="argo-header", 
             style={
                 "backgroundColor": COLORES["card"],
                 "borderBottom": f"1px solid {COLORES['borde']}",
@@ -685,7 +685,7 @@ app.layout = html.Div(
                         ),
                     ],
                 ),
-                html.Div(
+                html.Div(className="argo-controles", 
                     style={"display": "flex", "alignItems": "center", "gap": "10px",
                            "flexWrap": "wrap"},
                     children=[
@@ -766,10 +766,10 @@ app.layout = html.Div(
         ),
 
         # ── Contenido principal — 2 columnas ────────────────
-        html.Div(style={"padding": "16px 20px"}, children=[
+        html.Div(className="argo-main", style={"padding": "16px 20px"}, children=[
 
             # ══ GRILLA PRINCIPAL: izquierda + derecha ══════════
-            html.Div(style={
+            html.Div(className="argo-grid", style={
                 "display": "grid",
                 "gridTemplateColumns": "1fr 320px",
                 "gap": "14px",
@@ -795,7 +795,7 @@ app.layout = html.Div(
                                 "letterSpacing": "0.08em",
                             }, children="Riesgo operacional"),
                         ]),
-                        html.Div(style={"display": "flex", "alignItems": "flex-start", "gap": "20px"},
+                        html.Div(className="argo-score", style={"display": "flex", "alignItems": "flex-start", "gap": "20px"},
                         children=[
                             html.Div(id="panel-score"),
                             html.Div(style={"flex": "1"}, children=[
@@ -892,21 +892,21 @@ app.layout = html.Div(
                         ),
                     ]),
                     html.Div(id="zona3-contenido", style={"display": "none"}, children=[
-                        html.Div(style={
+                        html.Div(className="argo-grid-n", style={
                             "display": "grid", "gridTemplateColumns": "1fr 1fr",
                             "gap": "12px", "marginTop": "12px", "marginBottom": "12px",
                         }, children=[
                             html.Div(id="panel-ranking",    style=_card()),
                             html.Div(id="panel-montecarlo", style=_card()),
                         ]),
-                        html.Div(style={
+                        html.Div(className="argo-grid-n", style={
                             "display": "grid", "gridTemplateColumns": "1fr 1fr",
                             "gap": "12px", "marginBottom": "12px",
                         }, children=[
                             html.Div(id="panel-matriz", style=_card()),
                             html.Div(id="panel-sitrep", style=_card()),
                         ]),
-                        html.Div(style={
+                        html.Div(className="argo-grid-n", style={
                             "display": "grid", "gridTemplateColumns": "1fr 1fr 1fr",
                             "gap": "12px", "marginBottom": "12px",
                         }, children=[
@@ -1812,7 +1812,7 @@ def actualizar_montecarlo(mc):
 
     return [
         _lbl("Escenarios Monte Carlo — 3 000 simulaciones"),
-        html.Div(
+        html.Div(className="argo-grid-4", 
             style={"display": "grid",
                    "gridTemplateColumns": "repeat(4, 1fr)",
                    "gap": "0", "marginBottom": "20px"},
@@ -1841,7 +1841,7 @@ def actualizar_montecarlo(mc):
             ],
         ),
 
-        html.Div(
+        html.Div(className="argo-grid-n", 
             style={"display": "grid", "gridTemplateColumns": "1fr 1fr",
                    "gap": "0 40px"},
             children=[
@@ -2672,7 +2672,7 @@ def actualizar_panel_agro_macro(zona, cultivo, campaña, _clicks, _sitrep,
              COLORES["MEDIO"] if pct_pts >= 40 else COLORES["CRITICO"])
         if pts_str in ("N/D", "info"):  # sin dato / informativo: neutro, no ámbar
             c = COLORES["texto2"]
-        return html.Div(style={
+        return html.Div(className="argo-factor", style={
             "display": "flex", "alignItems": "center", "gap": "10px",
             "padding": "8px 0", "borderBottom": f"0.5px solid {COLORES['borde']}",
         }, children=[
@@ -2680,7 +2680,7 @@ def actualizar_panel_agro_macro(zona, cultivo, campaña, _clicks, _sitrep,
                             "backgroundColor": c, "flexShrink": "0"}),
             html.Div(f["factor"], style={"fontSize": "12px",
                                           "color": COLORES["texto"], "flex": "1"}),
-            html.Div(f.get("valor", ""), style={"fontSize": "11px",
+            html.Div(f.get("valor", ""), className="argo-factor-valor", style={"fontSize": "11px",
                                                  "color": COLORES["texto2"],
                                                  "whiteSpace": "nowrap"}),
             html.Div(pts_str, style={"fontSize": "11px", "fontWeight": "600",
