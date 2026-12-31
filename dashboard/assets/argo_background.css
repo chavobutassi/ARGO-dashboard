@@ -383,3 +383,48 @@ hr {
   font-size: 16px; line-height: 1.5; color: #C9D6E6; max-width: 420px;
   font-family: system-ui, sans-serif;
 }
+
+/* ══════════════════════════════════════════════════
+   CELULARES Y TABLETS — una sola columna
+   (!important: los estilos en línea de la app tienen prioridad)
+   ══════════════════════════════════════════════════ */
+@media (max-width: 900px) {
+  html, body { overflow-x: hidden; }
+
+  .argo-header { flex-direction: column; align-items: stretch !important;
+                 gap: 12px; padding: 12px !important; }
+  .argo-controles { display: grid !important; grid-template-columns: 1fr 1fr;
+                    gap: 8px !important; }
+  .argo-controles > * { width: 100% !important; min-width: 0; margin: 0; }
+  .argo-controles .dash-dropdown,
+  .argo-controles .Select-control { width: 100% !important; }
+  .argo-controles > *:first-child { grid-column: 1 / -1; }
+  .argo-controles button { grid-column: 1 / -1; min-height: 42px; }
+  #datasource-badge { grid-column: 1 / -1; text-align: center; }
+
+  .argo-main { padding: 10px !important; }
+  .argo-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .argo-grid > div, .argo-grid-n > div { min-width: 0; }
+  .argo-grid-n { grid-template-columns: minmax(0, 1fr) !important; }
+  .argo-grid-4 { grid-template-columns: 1fr 1fr !important; row-gap: 16px !important; }
+
+  .Argo-kpi-row { display: grid !important; grid-template-columns: 1fr 1fr;
+                  gap: 8px; }
+  .argo-score { gap: 12px !important; }
+
+  /* Factores de venta: el detalle pasa a una segunda línea */
+  .argo-factor { flex-wrap: wrap; row-gap: 2px !important; }
+  .argo-factor-valor { order: 4; flex-basis: 100%; white-space: normal !important;
+                       padding-left: 18px; }
+
+  /* Tablas y gráficos anchos: desplazamiento propio, sin ensanchar la página */
+  #zona3-contenido > div > div, #panel-mapa { overflow-x: auto; }
+
+  /* Los menús desplegables no deben quedar debajo de las tarjetas */
+  .argo-header { position: relative; z-index: 20 !important; }
+}
+
+/* En pantallas grandes, los gráficos no deben ensanchar la columna principal */
+@media (min-width: 901px) {
+  .argo-grid { grid-template-columns: minmax(0, 1fr) 320px !important; }
+}
