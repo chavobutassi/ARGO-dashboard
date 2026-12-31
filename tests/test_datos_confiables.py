@@ -199,3 +199,20 @@ for c in cal.CALENDARIO.values():
     meses = c["siembra"] + c["cosecha"] + c["desarrollo"]
     assert len(meses) == len(set(meses)), "un mes no puede tener dos etapas"
 print("Calendario: OK")
+
+# ── Margen por hectárea ──────────────────────────────────────
+from data.margen import calcular
+
+# 30 qq/ha = 3 tn x 300 = 900; flete 60; comisión 2% = 18; fijos 500
+m = calcular(30, 300, 300, 200, 20, 2)
+assert (m["ingreso_ha"], m["costo_ha"], m["margen_ha"]) == (900, 578, 322), m
+# En el precio y en el rinde de indiferencia el margen es cero
+assert abs(calcular(30, m["precio_indiferencia"], 300, 200, 20, 2)["margen_ha"]) < 0.1
+assert abs(calcular(m["rinde_indiferencia_qq"], 300, 300, 200, 20, 2)["margen_ha"]) < 1.5      # rinde redondeado a 0,1 qq
+# Faltantes, negativos e imposibles no producen números
+assert "error" in calcular(None, 300, 300)
+assert "error" in calcular(30, 300, -1)
+assert "error" in calcular(30, 300, 300, comercial_pct=100)
+assert calcular(30, 10, 300, flete_usd_tn=20)["rinde_indiferencia_qq"] is None
+assert calcular(30, 300, 300)["no_incluido"] == ["alquiler", "flete", "comercialización"]
+print("Margen: OK")
