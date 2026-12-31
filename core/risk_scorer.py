@@ -86,6 +86,9 @@ class ScorerRiesgo:
     """
 
     PESOS_DEFAULT = {"P": 0.35, "I": 0.40, "V": 0.15, "M": 0.10}
+    # Sin ningún indicador fuera de umbral, la probabilidad e impacto base no
+    # alcanzan para superar BAJO: un nivel mayor exige evidencia.
+    TOPE_SIN_EVIDENCIA = 0.29
     ESCALA_NIVEL = [
         (0.75, NivelRiesgo.CRITICO),
         (0.55, NivelRiesgo.ALTO),
@@ -145,6 +148,8 @@ class ScorerRiesgo:
             - capacidad_mitigacion * self.pesos["M"]
         )
         score = max(0.0, min(1.0, score_bruto))
+        if not indicadores_activos:
+            score = min(score, self.TOPE_SIN_EVIDENCIA)
         nivel = self._clasificar(score)
 
         return ResultadoRiesgo(

@@ -100,6 +100,15 @@ for horas, sirve in ((1, True), (7, False)):
             assert a["lluvia_acumulada_7d_mm"] == 49      # solo pronóstico, sin los 30 días previos
 CP._cache.clear()
 
+# 8. Sin indicadores fuera de umbral ningún riesgo supera BAJO
+from core.risk_scorer import ScorerRiesgo, LecturaIndicador, NivelRiesgo
+cfg = {"id": "X", "nombre": "x", "categoria": "climatico", "probabilidad_base": 1.0,
+       "impacto_base": 1.0, "umbrales": {"lluvia_mm": {"alerta": 50, "critico": 80}}}
+calmo = ScorerRiesgo().calcular(cfg, [LecturaIndicador("lluvia_mm", 10)], 0.0)
+assert calmo.nivel == NivelRiesgo.BAJO and calmo.score == 0.29, calmo
+activo = ScorerRiesgo().calcular(cfg, [LecturaIndicador("lluvia_mm", 90)], 0.0)
+assert activo.nivel == NivelRiesgo.CRITICO, activo
+
 # 6. La primera visita tras arrancar responde bien (sin ids duplicados)
 from dashboard.app import server
 assert server.test_client().get("/").status_code == 200
