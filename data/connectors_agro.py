@@ -31,6 +31,8 @@ import requests
 import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+from data.connectors import consultar_gasoil
+from data.retenciones import retenciones_vigentes
 from data.unidades import FACTOR_CENTAVOS_BU_A_USD_TN, es_plausible
 
 log = logging.getLogger("argo.agro")
@@ -40,15 +42,8 @@ ORIGEN_VIVO = "en vivo"
 ORIGEN_MANUAL = "manual"
 ORIGEN_SIN_DATO = "sin dato"
 
-# Retenciones por defecto (fracción). Son valores de referencia fijos en el
-# código: se pueden reemplazar desde el panel ("Valores manuales") y conviene
-# verificarlos ante cambios de política.
-RETENCIONES_DEFAULT = {
-    "soja":    0.33,
-    "maiz":    0.12,
-    "trigo":   0.12,
-    "girasol": 0.07,
-}
+# Las retenciones por defecto salen del cronograma vigente (data/retenciones.py)
+# y se pueden reemplazar desde el panel ("Valores manuales").
 
 # API MATBA-ROFEX v2: requiere usuario/contraseña propios (registro + permisos
 # pedidos a investigacion@matbarofex.com.ar). Se leen de variables de entorno.
@@ -303,7 +298,7 @@ class ConectorAgro:
         """
         cbot = cbot if cbot is not None else self.precios_cbot_chicago()
         matba = matba if matba is not None else self.precios_futuros_matba()
-        retenciones = retenciones or RETENCIONES_DEFAULT
+        retenciones = retenciones or retenciones_vigentes()
 
         resultado = {"timestamp": datetime.now().isoformat()}
 
@@ -357,7 +352,7 @@ class ConectorAgro:
             tc_oficial, origen = round(float(tc_manual), 2), ORIGEN_MANUAL
 
         # Retenciones: valores por defecto del código, reemplazables a mano (en %)
-        retenciones = dict(RETENCIONES_DEFAULT)
+        retenciones = retenciones_vigentes()
         for grano in retenciones:
             if f"ret_{grano}_pct" in retenciones_manual:
                 retenciones[grano] = retenciones_manual[f"ret_{grano}_pct"] / 100
@@ -372,7 +367,7 @@ class ConectorAgro:
             "retenciones":      retenciones,
             "origen_retenciones": origen_ret,
             "timestamp":        datetime.now().isoformat(),
-            "fuente":           "dolarapi.com (oficial) + retenciones vigentes",
+            "fuente":           "dolarapi.com (oficial) + retenciones (Decreto 423/2026)",
             "nota":             "Verificar retenciones ante cambios de política",
         }
 
@@ -489,20 +484,11 @@ class ConectorAgro:
         if cached := self._from_cache(clave):
             return cached
 
-        # Precio gasoil desde SEPA
         try:
-            url = (
-                "https://datos.gob.ar/api/3/action/datastore_search"
-                "?resource_id=80ac25de-a44a-4445-9215-0bbc5c6e9b40"
-                "&limit=1&sort=indice_tiempo desc"
-            )
-            resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
-            resp.raise_for_status()
-            records = resp.json()["result"]["records"]
-            gasoil_ars = float(records[0]["gasoil_grado_2"])
+            gasoil_ars, _periodo = consultar_gasoil()
             origen_gasoil = ORIGEN_VIVO
         except Exception as e:
-            log.warning(f"Gasoil (SEPA) no disponible ({e}) — sin dato")
+            log.warning(f"Gasoil no disponible ({e}) — sin dato")
             gasoil_ars, origen_gasoil = None, ORIGEN_SIN_DATO
 
         # Fletes de referencia por zona (ARS/tn) — actualizar mensualmente
@@ -552,10 +538,6 @@ class ConectorAgro:
                 "url_referencia": url,
                 "timestamp": datetime.now().isoformat(),
                 "nota": "Consultar informe semanal para condición actualizada",
-                # Valores de referencia hasta integración completa de API BCR
-                "soja_produccion_mm_tn_estimada":  50.0,
-                "maiz_produccion_mm_tn_estimada":  55.0,
-                "trigo_produccion_mm_tn_estimada": 18.0,
             }
             self._to_cache(clave, datos)
             return datos

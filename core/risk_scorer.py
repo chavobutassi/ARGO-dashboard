@@ -25,6 +25,7 @@ class NivelRiesgo(Enum):
     MEDIO    = "MEDIO"
     ALTO     = "ALTO"
     CRITICO  = "CRITICO"
+    SIN_DATOS = "SIN_DATOS"     # no hay lecturas para evaluar el riesgo
 
 
 COLORES_NIVEL = {
@@ -32,6 +33,7 @@ COLORES_NIVEL = {
     NivelRiesgo.MEDIO:   "#BA7517",
     NivelRiesgo.ALTO:    "#D85A30",
     NivelRiesgo.CRITICO: "#E24B4A",
+    NivelRiesgo.SIN_DATOS: "#888780",
 }
 
 
@@ -58,6 +60,11 @@ class ResultadoRiesgo:
     alerta_mensaje: str
     timestamp: datetime = field(default_factory=datetime.now)
     color: str = ""
+    faltantes: list[str] = field(default_factory=list)  # indicadores sin lectura
+
+    @property
+    def evaluado(self) -> bool:
+        return self.nivel != NivelRiesgo.SIN_DATOS
 
     def __post_init__(self):
         self.color = COLORES_NIVEL[self.nivel]
@@ -106,6 +113,25 @@ class ScorerRiesgo:
         Returns:
             ResultadoRiesgo con score, nivel y mensaje de alerta
         """
+        umbrales = config_riesgo.get("umbrales", {})
+        disponibles = {l.nombre for l in lecturas}
+        faltantes = [i for i in umbrales if i not in disponibles]
+        # Sin ninguna lectura de sus indicadores no hay score: la probabilidad
+        # y el impacto base por sí solos no dicen nada de la situación actual.
+        if umbrales and len(faltantes) == len(umbrales):
+            return ResultadoRiesgo(
+                id_riesgo=config_riesgo["id"],
+                nombre=config_riesgo["nombre"],
+                categoria=config_riesgo["categoria"],
+                score=0.0,
+                nivel=NivelRiesgo.SIN_DATOS,
+                probabilidad_ajustada=0.0,
+                impacto_ajustado=0.0,
+                indicadores_activos=[],
+                alerta_mensaje=f"[SIN DATOS] {config_riesgo['nombre']} — no evaluado.",
+                faltantes=faltantes,
+            )
+
         p_ajustada, indicadores_activos = self._ajustar_probabilidad(
             config_riesgo, lecturas
         )
@@ -130,6 +156,7 @@ class ScorerRiesgo:
             probabilidad_ajustada=round(p_ajustada, 3),
             impacto_ajustado=round(i_ajustado, 3),
             indicadores_activos=indicadores_activos,
+            faltantes=faltantes,
             alerta_mensaje=self._generar_mensaje(
                 config_riesgo["nombre"], score, nivel, indicadores_activos
             ),

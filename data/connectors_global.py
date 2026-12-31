@@ -393,36 +393,25 @@ class ConectorGlobal:
             precio, prev = self._fetch_cbot_con_variacion(simbolo, factor)
             if precio is not None and nombre in FACTOR_CENTAVOS_BU_A_USD_TN \
                     and not es_plausible(nombre, precio):
-                precio = None  # error de unidad: cae al fallback de referencia
+                precio = None  # error de unidad: mejor sin dato
             if precio is not None:
                 cambio = round(precio - prev, 2) if prev else 0
                 cambio_pct = round((cambio / prev) * 100, 2) if prev else 0
+                sin_variacion = not prev
                 datos[nombre] = {
                     "precio":     round(precio, 2),
                     "cambio":     cambio,
                     "cambio_pct": cambio_pct,
+                    "sin_variacion": sin_variacion,
                     "unidad":     unidad,
                     "tendencia":  "↑" if cambio > 0 else "↓" if cambio < 0 else "→",
                     "color":      "#639922" if cambio > 0 else "#E24B4A" if cambio < 0 else "#BA7517",
                 }
                 log.info(f"CBOT {nombre}: {round(precio,2)} {unidad} ({cambio_pct:+.1f}%)")
-            else:
-                # Fallback con valores reales mayo 2026
-                fallback_vals = {
-                    "soja":  (370.0, "USD/tn"),
-                    "maiz":  (185.0, "USD/tn"),
-                    "trigo": (215.0, "USD/tn"),
-                    "wti":   (62.0,  "USD/barril"),
-                    "brent": (66.0,  "USD/barril"),
-                }
-                precio_fb, unidad_fb = fallback_vals.get(nombre, (0, unidad))
-                datos[nombre] = {
-                    "precio": precio_fb, "cambio": 0, "cambio_pct": 0,
-                    "unidad": unidad_fb, "tendencia": "→", "color": "#BA7517",
-                }
 
         datos["fuente"] = "Yahoo Finance / stooq / CBOT Chicago"
-        self._to_cache(clave, datos)
+        if len(datos) > 2:          # no cachear una falla total
+            self._to_cache(clave, datos)
         return datos
 
     def _fetch_cbot_con_variacion(self, simbolo: str, factor: float):
@@ -430,7 +419,7 @@ class ConectorGlobal:
         # Fuente 1: Yahoo Finance v8
         for host in ["query1", "query2"]:
             try:
-                url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{simbolo}?interval=1d&range=5d"
+                url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{simbolo}?interval=1d&range=1d"
                 headers = {
                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
                     "Accept": "application/json",
@@ -457,8 +446,7 @@ class ConectorGlobal:
                     cols = lines[1].split(",")
                     if len(cols) > 4 and cols[4] not in ("N/D", ""):
                         precio = float(cols[4]) * factor
-                        open_p = float(cols[2]) * factor if cols[2] not in ("N/D", "") else precio
-                        return precio, open_p
+                        return precio, None   # stooq no da el cierre anterior
         except Exception:
             pass
 

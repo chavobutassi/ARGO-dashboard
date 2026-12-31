@@ -68,7 +68,7 @@ except (ImportError, SyntaxError) as _e:
         print("[Argo] Aviso: data/connectors.py tiene un problema de encoding.")
         print("       Reemplazalo con el archivo limpio generado por Argo.")
     else:
-        print("[Argo] Aviso: connectors.py no encontrado en data/ — usando lecturas_default.")
+        print("[Argo] Aviso: connectors.py no encontrado en data/ — sin datos en vivo.")
 
 try:
     from data.connectors_agro import ConectorAgro, ZONAS_AGRO
@@ -96,12 +96,15 @@ COLORES = {
     "ALTO":          "#FF7040",
     "MEDIO":         "#F0A030",
     "BAJO":          "#7EC832",
+    "SIN_DATOS":     "#8A9CB4",
 
     # ── Fondos de riesgo ─────────────────────────────────────
     "fondo_critico": "rgba(255, 95, 94, 0.12)",
     "fondo_alto":    "rgba(255, 112, 64, 0.12)",
     "fondo_medio":   "rgba(240, 160, 48, 0.10)",
     "fondo_bajo":    "rgba(126, 200, 50, 0.10)",
+
+    "fondo_sin_datos": "rgba(138, 156, 180, 0.10)",
 
     # ── Bordes de riesgo ─────────────────────────────────────
     "borde_critico": "rgba(255, 95, 94, 0.40)",
@@ -125,7 +128,7 @@ COLORES = {
 import logging
 log = logging.getLogger("Argo.dashboard")
 
-NIVEL_ORDEN = {"CRITICO": 4, "ALTO": 3, "MEDIO": 2, "BAJO": 1}
+NIVEL_ORDEN = {"CRITICO": 4, "ALTO": 3, "MEDIO": 2, "BAJO": 1, "SIN_DATOS": 0}
 
 # Coordenadas geográficas de cada empresa y su provincia
 EMPRESA_COORDS = {
@@ -173,24 +176,19 @@ def _cargar_geojson_provincias() -> dict:
 _conector: "ConectorDatos | None" = ConectorDatos() if CONECTORES_DISPONIBLE else None
 
 
-def _merge_lecturas(
-    lecturas_reales: list,
-    defaults: dict,
-) -> tuple[list, dict]:
-    """
-    Combina datos reales de APIs con valores internos/manuales.
-    Los datos reales tienen prioridad donde están disponibles.
-    Retorna (lista_lecturas, fuentes) donde fuentes={nombre: "real"|"default"}.
-    """
-    mapa = {l.nombre: l for l in lecturas_reales}
-    fuentes: dict[str, str] = {l.nombre: "real" for l in lecturas_reales}
+def _evaluados(data: dict) -> list[dict]:
+    """Riesgos con score (excluye los que no tienen datos)."""
+    return [r for r in data["riesgos"] if r["score"] is not None]
 
-    for nombre, valor in defaults.items():
-        if nombre not in mapa:
-            mapa[nombre] = LecturaIndicador(nombre, float(valor), fuente="default")
-            fuentes[nombre] = "default"
 
-    return list(mapa.values()), fuentes
+def _origen_lecturas(config: dict, lecturas: list) -> dict[str, str]:
+    """{indicador monitoreado: "en vivo" | "sin dato"} según las lecturas."""
+    con_dato = {l.nombre for l in lecturas}
+    return {
+        ind: ("en vivo" if ind in con_dato else "sin dato")
+        for r in config.get("riesgos", [])
+        for ind in r.get("indicadores", [])
+    }
 
 
 # ── Helpers de estilo ───────────────────────────────────────
@@ -284,8 +282,8 @@ def _panel_valores_manuales() -> html.Details:
             _campo("man-flete",  "Flete a puerto", "ARS/tn", 100),
             _campo("man-lluvia", "Lluvia 7d",     "mm", 0.1),
         ]),
-        html.Div("Retenciones (por defecto: soja 33%, maíz 12%, trigo 12%, girasol 7% "
-                 "— verificar vigencia)", style={
+        html.Div("Retenciones (vacío = cronograma del Decreto 423/2026 según la fecha)",
+                 style={
             "fontSize": "10px", "color": COLORES["texto2"], "margin": "12px 0 8px",
         }),
         html.Div(style={"display": "flex", "gap": "10px", "flexWrap": "wrap"}, children=[
@@ -305,43 +303,18 @@ EMPRESAS: dict = {
         "config": _cfg("config/transportadora_ejemplo.json"),
         "color": "#378ADD",
         "lat": -38.72, "lon": -62.27, "lugar": "Bahía Blanca",
-        "lecturas_default": {
-            "precipitacion_mm": 65.0,
-            "viento_kmh": 55.0,
-            "temperatura_c": 18.0,
-            "precio_gasoil_ars": 1350.0,
-            "vehiculos_en_taller": 3.0,
-            "conductores_disponibles": 11.0,
-            "conductores_sin_reemplazo": 1.0,
-        },
     },
     "agro": {
         "label": "Cooperativa Agropecuaria Pampa Sur",
         "config": _cfg("config/agro_ejemplo.json"),
         "color": "#639922",
         "lat": -37.32, "lon": -63.24, "lugar": "Santa Rosa, La Pampa",
-        "lecturas_default": {
-            "precipitacion_acumulada_mm": 12.0,
-            "indice_sequia_palmer": -2.4,
-            "temperatura_minima_c": 1.5,
-            "precio_soja_usd_tn": 305.0,
-            "precio_maiz_usd_tn": 178.0,
-            "camiones_disponibles": 4.0,
-            "capacidad_silo_libre_tn": 1200.0,
-        },
     },
     "ypf": {
         "label": "YPF Vaca Muerta",
         "config": _cfg("config/ypf_vaca_muerta.json"),
         "color": "#E24B4A",
         "lat": -38.95, "lon": -68.07, "lugar": "Neuquén, Vaca Muerta",
-        "lecturas_default": {
-            "equipos_produccion_fuera_servicio": 1.0,
-            "petroleo_wti_usd": 72.0,
-            "viento_kmh": 45.0,
-            "temperatura_c": 12.0,
-            "ausentismo_pct": 8.0,
-        },
     },
     # ── Energía ─────────────────────────────────────────
     "pan_american": {
@@ -349,14 +322,6 @@ EMPRESAS: dict = {
         "config": _cfg("config/pan_american.json"),
         "color": "#D85A30",
         "lat": -38.9516, "lon": -68.0591, "lugar": "Neuquén, Vaca Muerta",
-        "lecturas_default": {
-            "equipos_produccion_fuera_servicio": 2.0,
-            "petroleo_wti_usd": 74.5,
-            "viento_kmh": 38.0,
-            "temperatura_c": 8.0,
-            "ausentismo_pct": 7.0,
-            "horas_paro_acumuladas": 0.0,
-        },
     },
     # ── Logística ───────────────────────────────────────
     "andreani": {
@@ -364,11 +329,6 @@ EMPRESAS: dict = {
         "config": _cfg("config/andreani.json"),
         "color": "#378ADD",
         "lat": -34.6037, "lon": -58.3816, "lugar": "Buenos Aires (GBA)",
-        "lecturas_default": {
-            "precipitacion_mm": 8.0, "viento_kmh": 22.0, "temperatura_c": 17.0,
-            "precio_gasoil_ars": 1420.0, "vehiculos_en_taller": 6.0,
-            "conductores_disponibles": 108.0, "conductores_sin_reemplazo": 3.0,
-        },
     },
     # ── Agro ────────────────────────────────────────────
     "aca_agro": {
@@ -376,12 +336,6 @@ EMPRESAS: dict = {
         "config": _cfg("config/aca_agro.json"),
         "color": "#639922",
         "lat": -32.9468, "lon": -60.6393, "lugar": "Rosario, Santa Fe",
-        "lecturas_default": {
-            "precipitacion_acumulada_mm": 38.0, "indice_sequia_palmer": -0.8,
-            "temperatura_minima_c": 9.0, "precio_soja_usd_tn": 318.0,
-            "precio_maiz_usd_tn": 182.0, "camiones_disponibles": 14.0,
-            "capacidad_silo_libre_tn": 4200.0,
-        },
     },
     # ── Minería ─────────────────────────────────────────
     "livent": {
@@ -389,11 +343,6 @@ EMPRESAS: dict = {
         "config": _cfg("config/livent.json"),
         "color": "#534AB7",
         "lat": -23.6345, "lon": -67.4891, "lugar": "Puna Atacameña, Jujuy",
-        "lecturas_default": {
-            "equipos_fuera_servicio": 1.0, "viento_kmh": 52.0, "temperatura_c": -3.0,
-            "incidentes_mes": 0.0, "dias_sin_accidentes": 142.0,
-            "tasa_rotacion_mensual_pct": 3.2, "precio_litio_usd_tn": 11500.0,
-        },
     },
     # ── Retail ──────────────────────────────────────────
     "coto": {
@@ -401,11 +350,6 @@ EMPRESAS: dict = {
         "config": _cfg("config/coto.json"),
         "color": "#1D9E75",
         "lat": -34.6037, "lon": -58.3816, "lugar": "Buenos Aires (GBA)",
-        "lecturas_default": {
-            "skus_en_quiebre_pct": 4.5, "proveedores_con_demora": 2.0,
-            "variacion_demanda_pct": 8.0, "sucursales_sin_sistema": 0.0,
-            "tipo_cambio": 1085.0,
-        },
     },
     # ── Salud ───────────────────────────────────────────
     "swiss_medical": {
@@ -413,12 +357,6 @@ EMPRESAS: dict = {
         "config": _cfg("config/swiss_medical.json"),
         "color": "#D4537E",
         "lat": -34.5875, "lon": -58.3974, "lugar": "Buenos Aires (CABA)",
-        "lecturas_default": {
-            "insumos_bajo_stock_critico": 1.0, "ocupacion_uci_pct": 68.0,
-            "espera_guardia_min": 28.0, "medicos_faltantes_guardia": 0.0,
-            "ausentismo_enfermeria_pct": 8.5, "sistemas_criticos_caidos": 0.0,
-            "pacientes_febriles_guardia": 12.0,
-        },
     },
 }
 
@@ -478,46 +416,43 @@ def _metricas_bullet(empresa_id: str, lecturas_dict: dict) -> list[dict]:
     cap = cfg.get("unidad_operacional", {})
     obj = cap.get("umbral_critico", 0.85) * 100   # ej: 0.85 → 85
 
+    # Cada métrica aparece solo si existen sus lecturas: nada se completa.
+    v = lecturas_dict.get
+    metricas = []
+
+    def _agregar(nombre, valor, objetivo=obj):
+        metricas.append({"nombre": nombre, "valor": round(valor, 1), "objetivo": objetivo})
+
     if sector == "logistica":
-        cap_total = cap.get("capacidad_total", 14)
-        en_taller = lecturas_dict.get("vehiculos_en_taller", 0)
-        conductores = lecturas_dict.get("conductores_disponibles", cap_total)
-        sin_reemplazo = lecturas_dict.get("conductores_sin_reemplazo", 0)
-        flota = ((cap_total - en_taller) / max(cap_total, 1)) * 100
-        cond_pct = (conductores / max(cap_total, 1)) * 100
-        cobertura = max(0, (1 - sin_reemplazo / max(conductores, 1))) * 100
-        return [
-            {"nombre": "Flota operativa",         "valor": round(flota, 1),    "objetivo": obj},
-            {"nombre": "Conductores disponibles",  "valor": round(cond_pct, 1), "objetivo": obj},
-            {"nombre": "Cobertura de reemplazos",  "valor": round(cobertura, 1),"objetivo": obj},
-        ]
+        cap_total = max(cap.get("capacidad_total", 14), 1)
+        conductores = v("conductores_disponibles")
+        if v("vehiculos_en_taller") is not None:
+            _agregar("Flota operativa", (cap_total - v("vehiculos_en_taller")) / cap_total * 100)
+        if conductores is not None:
+            _agregar("Conductores disponibles", conductores / cap_total * 100)
+            if v("conductores_sin_reemplazo") is not None:
+                _agregar("Cobertura de reemplazos",
+                         max(0, 1 - v("conductores_sin_reemplazo") / max(conductores, 1)) * 100)
 
     elif sector == "agro":
-        camiones = lecturas_dict.get("camiones_disponibles", 4)
-        silo = lecturas_dict.get("capacidad_silo_libre_tn", 0)
-        precip = lecturas_dict.get("precipitacion_acumulada_mm", 10)
-        log_pct = min(100, (camiones / 8) * 100)
-        silo_pct = min(100, (silo / 2000) * 100)
-        hidrico = min(100, (precip / 30) * 100)
-        return [
-            {"nombre": "Logística de cosecha",    "valor": round(log_pct, 1),  "objetivo": obj},
-            {"nombre": "Capacidad silo libre",     "valor": round(silo_pct, 1), "objetivo": 80.0},
-            {"nombre": "Índice hídrico mensual",   "valor": round(hidrico, 1),  "objetivo": obj},
-        ]
+        if v("camiones_disponibles") is not None:
+            _agregar("Logística de cosecha", min(100, v("camiones_disponibles") / 8 * 100))
+        if v("capacidad_silo_libre_tn") is not None:
+            _agregar("Capacidad silo libre",
+                     min(100, v("capacidad_silo_libre_tn") / 2000 * 100), 80.0)
+        if v("precipitacion_acumulada_mm") is not None:
+            _agregar("Índice hídrico (30 días)",
+                     min(100, v("precipitacion_acumulada_mm") / 30 * 100))
 
     elif sector == "energia":
-        cap_total = cap.get("capacidad_total", 48)
-        fuera = lecturas_dict.get("equipos_produccion_fuera_servicio", 0)
-        ausentismo = lecturas_dict.get("ausentismo_pct", 5)
-        prod = ((cap_total - fuera) / max(cap_total, 1)) * 100
-        personal = max(0, 100 - ausentismo * 5)
-        return [
-            {"nombre": "Producción diaria",       "valor": round(prod, 1),    "objetivo": obj},
-            {"nombre": "Disponibilidad equipos",  "valor": round(prod, 1),    "objetivo": obj},
-            {"nombre": "Presencia de personal",   "valor": round(personal, 1),"objetivo": obj},
-        ]
+        cap_total = max(cap.get("capacidad_total", 48), 1)
+        if v("equipos_produccion_fuera_servicio") is not None:
+            _agregar("Disponibilidad equipos",
+                     (cap_total - v("equipos_produccion_fuera_servicio")) / cap_total * 100)
+        if v("ausentismo_pct") is not None:
+            _agregar("Presencia de personal", max(0, 100 - v("ausentismo_pct") * 5))
 
-    return []
+    return metricas
 
 
 # ── Leading / Lagging desde sitrep + config ─────────────────
@@ -554,11 +489,12 @@ def _leading_lagging(sitrep_data: dict, empresa_id: str) -> tuple[list, list]:
         for ind_nombre in r_cfg.get("indicadores", []):
             if ind_nombre not in disparados and ind_nombre not in monitoreados:
                 monitoreados.add(ind_nombre)
+                hay_dato = sitrep_data.get("fuentes", {}).get(ind_nombre) != "sin dato"
                 leading.append({
                     "nombre": ind_nombre.replace("_", " ").capitalize(),
-                    "estado": "OK",
+                    "estado": "OK" if hay_dato else "SIN DATO",
                     "riesgo": r_cfg["nombre"],
-                    "color": COLORES["BAJO"],
+                    "color": COLORES["BAJO"] if hay_dato else COLORES["SIN_DATOS"],
                 })
 
     return leading, lagging
@@ -1074,9 +1010,6 @@ app.layout = html.Div(
                         html.Div(id="panel-mapa"),
                     ]),
 
-                    # ── DATASOURCE BADGE ─────────────────────
-                    html.Div(id="datasource-badge"),
-
                 ]),  # fin columna derecha
 
             ]),  # fin grilla principal
@@ -1165,8 +1098,9 @@ def correr_analisis(n_clicks, n_intervals, empresa_id, zona, cultivo, campaña, 
     # Sobreescribir lat/lon/lugar con los de la zona seleccionada
     emp_efectivo = {**emp, "lat": lat, "lon": lon, "lugar": zona_label}
 
-    # ── Datos: intenta APIs públicas, completa con defaults internos
-    fuentes: dict = {}
+    # ── Datos: solo lo que responden las fuentes. Sin relleno: lo que falta
+    #    queda como "sin dato" y el riesgo que depende de ello no se puntúa.
+    lecturas: list = []
     if CONECTORES_DISPONIBLE and _conector:
         try:
             snap = _conector.snapshot_completo(
@@ -1174,25 +1108,17 @@ def correr_analisis(n_clicks, n_intervals, empresa_id, zona, cultivo, campaña, 
                 lon=emp_efectivo.get("lon", -58.3816),
                 lugar=emp_efectivo.get("lugar", "Argentina"),
             )
-            lecturas_reales = _conector.snapshot_a_lecturas(snap)
-            lecturas, fuentes = _merge_lecturas(lecturas_reales, emp["lecturas_default"])
-            log.info(f"Datos reales: {sum(1 for v in fuentes.values() if v=='real')} "
-                     f"/ {len(fuentes)} indicadores desde APIs")
+            lecturas = _conector.snapshot_a_lecturas(snap)
         except Exception as e:
-            log.warning(f"Fallo al obtener datos reales ({e}) — usando defaults")
-            lecturas = [LecturaIndicador(k, v)
-                        for k, v in emp["lecturas_default"].items()]
-            fuentes = {k: "default" for k in emp["lecturas_default"]}
-    else:
-        lecturas = [LecturaIndicador(k, v)
-                    for k, v in emp["lecturas_default"].items()]
-        fuentes = {k: "default" for k in emp["lecturas_default"]}
+            log.warning(f"Fallo al obtener datos ({e})")
+    fuentes = _origen_lecturas(emp.get("config_data", {}), lecturas)
 
     # ── Engine
     engine = ArgoEngine(emp["config"])
     sitrep = engine.analizar(lecturas, capacidad_mitigacion=0.55)
     sitrep_dict = sitrep.to_dict()
     sitrep_dict["fuentes"] = fuentes
+    sitrep_dict["lecturas"] = {l.nombre: l.valor for l in lecturas}
     # Inyectar contexto de zona/cultivo/campaña para reemplazar nombre de empresa
     sitrep_dict["contexto_label"] = contexto_label
     sitrep_dict["zona_label"]     = zona_label
@@ -1200,7 +1126,7 @@ def correr_analisis(n_clicks, n_intervals, empresa_id, zona, cultivo, campaña, 
 
     # ── Monte Carlo (3 000 sim para velocidad en dashboard)
     mc_dict: dict = {}
-    if MONTECARLO_DISPONIBLE:
+    if MONTECARLO_DISPONIBLE and sitrep_dict["score_global"] is not None:
         try:
             sim = SimuladorMonteCarlo(emp["config"])
             resultado_mc = sim.simular(lecturas, n_simulaciones=3_000)
@@ -1215,7 +1141,8 @@ def correr_analisis(n_clicks, n_intervals, empresa_id, zona, cultivo, campaña, 
     hist = history_data.get(empresa_id, {
         "scores": [], "n_criticos": [], "n_altos": [], "n_alertas": [],
     })
-    hist["scores"].append(sitrep_dict["score_global"])
+    if sitrep_dict["score_global"] is not None:
+        hist["scores"].append(sitrep_dict["score_global"])
     hist["n_criticos"].append(sum(1 for r in sitrep_dict["riesgos"]
                                   if r["nivel"] == "CRITICO"))
     hist["n_altos"].append(sum(1 for r in sitrep_dict["riesgos"]
@@ -1226,7 +1153,7 @@ def correr_analisis(n_clicks, n_intervals, empresa_id, zona, cultivo, campaña, 
 
     history_data[empresa_id] = hist
     # ── Resumen de fuentes para el badge
-    n_real    = sum(1 for v in fuentes.values() if v == "real")
+    n_real    = sum(1 for v in fuentes.values() if v == "en vivo")
     n_total   = len(fuentes)
     datasource = {
         "n_real":   n_real,
@@ -1295,9 +1222,9 @@ def actualizar_kpis(data, history_data, empresa_id):
     return [
         kpi_card(
             "Score operacional",
-            f"{int(score*100)}/100",
+            "N/D" if score is None else f"{int(score*100)}/100",
             COLORES[data["nivel_global"]],
-            f"Nivel {data['nivel_global']}",
+            "datos insuficientes" if score is None else f"Nivel {data['nivel_global']}",
             scores_hist,
             COLORES[data["nivel_global"]],
         ),
@@ -1321,7 +1248,7 @@ def actualizar_kpis(data, history_data, empresa_id):
             "Alertas activas",
             str(n_alert),
             COLORES["azul"],
-            f"{len(riesgos)} riesgos monitoreados",
+            f"{len(_evaluados(data))} de {len(riesgos)} riesgos evaluados",
             hist.get("n_alertas", []),
             COLORES["azul"],
         ),
@@ -1338,10 +1265,10 @@ def actualizar_bullet(data, empresa_id):
     if not data:
         return []
 
-    lecturas_dict = EMPRESAS[empresa_id]["lecturas_default"]
+    lecturas_dict = data.get("lecturas", {})
     metricas = _metricas_bullet(empresa_id, lecturas_dict)
     if not metricas:
-        return [_lbl("Bullet chart"), html.Div("Sin métricas para este sector.",
+        return [_lbl("Bullet chart"), html.Div("Sin datos para calcular estas métricas.",
                 style={"fontSize": "12px", "color": COLORES["texto2"]})]
 
     fig = _fig_bullet(metricas)
@@ -1382,7 +1309,13 @@ def actualizar_bullet(data, empresa_id):
 def actualizar_ranking(data):
     if not data:
         return []
-    riesgos = sorted(data["riesgos"], key=lambda r: r["score"], reverse=True)
+    riesgos = sorted(_evaluados(data), key=lambda r: r["score"], reverse=True)
+    sin_datos = [r["nombre"] for r in data["riesgos"] if r["score"] is None]
+    nota = [html.Div(f"Sin datos (no evaluados): {', '.join(sin_datos)}",
+                     style={"fontSize": "11px", "color": COLORES["texto2"],
+                            "marginTop": "6px"})] if sin_datos else []
+    if not riesgos:
+        return [_lbl("Ranking de riesgos"), *nota]
     df = pd.DataFrame([{
         "Riesgo":   r["nombre"],
         "Score":    round(r["score"] * 100),
@@ -1412,7 +1345,7 @@ def actualizar_ranking(data):
         barmode="relative", bargap=0.3, font={"family": "system-ui"},
     )
     return [_lbl("Ranking de riesgos"),
-            dcc.Graph(figure=fig, config={"displayModeBar": False})]
+            dcc.Graph(figure=fig, config={"displayModeBar": False}), *nota]
 
 
 # ── 5. Alertas ───────────────────────────────────────────────
@@ -1423,7 +1356,9 @@ def actualizar_alertas(data):
     alertas = data.get("alertas_activas", [])
     items = []
     if not alertas:
-        items.append(html.Div("Sin alertas activas",
+        faltan = len(data["riesgos"]) - len(_evaluados(data))
+        items.append(html.Div(
+            "Sin alertas activas" + (f" · {faltan} riesgo(s) sin datos" if faltan else ""),
             style={"fontSize": "13px", "color": COLORES["texto2"],
                    "textAlign": "center", "padding": "20px 0"}))
     else:
@@ -1470,7 +1405,7 @@ def actualizar_semaforo(data):
                 html.Div(cat.capitalize(),
                          style={"fontSize": "12px", "flex": "1",
                                 "color": COLORES["texto"]}),
-                html.Div(nivel,
+                html.Div(nivel.replace("_", " "),
                          style={"fontSize": "10px", "fontWeight": "500",
                                 "color": COLORES[nivel]}),
             ],
@@ -1530,7 +1465,7 @@ def actualizar_leading_lagging(data, empresa_id):
     filas_leading = [fila(
         l["nombre"],
         tipo_badge("LEADING", "#E6F1FB", "#185FA5"),
-        "OK", COLORES["BAJO"],
+        l["estado"], l["color"],
     ) for l in leading] or [html.Div("Sin datos",
         style={"fontSize": "11px", "color": COLORES["texto2"]})]
 
@@ -1566,7 +1501,10 @@ def actualizar_pareto(data):
     if not data:
         return []
 
-    riesgos = sorted(data["riesgos"], key=lambda r: r["score"], reverse=True)
+    riesgos = sorted(_evaluados(data), key=lambda r: r["score"], reverse=True)
+    if not riesgos:
+        return [_lbl("Pareto de impacto"),
+                html.Div("Sin datos.", style={"fontSize": "12px", "color": COLORES["texto2"]})]
     total_score = sum(r["score"] for r in riesgos) or 1
 
     filas = []
@@ -1597,9 +1535,9 @@ def actualizar_pareto(data):
             ],
         ))
 
-    top_n = next((i + 1 for i, r in enumerate(
-        sorted(data["riesgos"], key=lambda x: x["score"], reverse=True))
-        if sum(rr["score"] for rr in data["riesgos"][:i+1]) / total_score >= 0.7), len(riesgos))
+    top_n = next((i + 1 for i in range(len(riesgos))
+                  if sum(r["score"] for r in riesgos[:i+1]) / total_score >= 0.7),
+                 len(riesgos))
 
     return [
         _lbl("Pareto de impacto"),
@@ -1618,7 +1556,7 @@ def actualizar_pareto(data):
 def actualizar_matriz(data):
     if not data:
         return []
-    riesgos = data["riesgos"]
+    riesgos = _evaluados(data)
     fig = go.Figure()
     for x0, x1, y0, y1, color in [
         (0.0, 0.3,  0.0, 0.3,  COLORES["fondo_bajo"]),
@@ -1914,7 +1852,7 @@ def actualizar_datasource_badge(ds):
         )]
 
     pct = int(n_real / max(n_total, 1) * 100)
-    es_real = n_real > 0
+    es_real = n_real == n_total
     color_bg  = COLORES["fondo_bajo"]  if es_real else COLORES["fondo_medio"]
     color_txt = "#3B6D11"              if es_real else "#854F0B"
     icono     = "● "
@@ -1923,7 +1861,7 @@ def actualizar_datasource_badge(ds):
     hora = ts[11:16] if len(ts) >= 16 else ""
 
     return [html.Div(
-        f"{icono}{n_real}/{n_total} indicadores en tiempo real"
+        f"{icono}{n_real}/{n_total} indicadores con dato en vivo"
         + (f"  —  {hora}" if hora else ""),
         style={
             "fontSize": "11px", "fontWeight": "500",
@@ -2052,7 +1990,8 @@ def actualizar_mapa(data, empresa_id):
 def actualizar_score(data):
     if not data:
         return []
-    score  = int(data["score_global"] * 100)
+    sin_score = data["score_global"] is None
+    score  = 0 if sin_score else int(data["score_global"] * 100)
     nivel  = data["nivel_global"]
     color  = COLORES[nivel]
     fondo  = COLORES[f"fondo_{nivel.lower()}"]
@@ -2067,7 +2006,7 @@ def actualizar_score(data):
             "fontWeight": "500", "textTransform": "uppercase",
             "letterSpacing": "0.05em", "marginBottom": "8px",
         }),
-        html.Div(str(score), style={
+        html.Div("N/D" if sin_score else str(score), style={
             "fontSize": "64px", "fontWeight": "600",
             "color": color, "lineHeight": "1", "marginBottom": "2px",
         }),
@@ -2083,7 +2022,7 @@ def actualizar_score(data):
                 "borderRadius": "3px", "backgroundColor": color,
             })
         ]),
-        html.Div(nivel, style={
+        html.Div(nivel.replace("_", " "), style={
             "display": "inline-block",
             "backgroundColor": fondo,
             "color": color,
@@ -2099,11 +2038,20 @@ def actualizar_situacion(data):
     if not data:
         return []
 
-    score   = int(data["score_global"] * 100)
     nivel   = data["nivel_global"]
-    riesgos = data["riesgos"]
+    riesgos = _evaluados(data)
+    total   = len(data["riesgos"])
     # Usar zona_label en lugar del nombre de empresa
     empresa = data.get("zona_label") or data.get("contexto_label") or data.get("empresa", "La zona seleccionada")
+
+    if data["score_global"] is None:
+        return [html.Div(
+            f"{empresa}: datos insuficientes para calcular el riesgo "
+            f"({len(riesgos)} de {total} riesgos con datos).",
+            style={"fontSize": "13px", "color": COLORES["texto"],
+                   "borderLeft": f"3px solid {COLORES['SIN_DATOS']}",
+                   "paddingLeft": "14px"})]
+    score = int(data["score_global"] * 100)
 
     criticos = [r for r in riesgos if r["nivel"] == "CRITICO"]
     altos    = [r for r in riesgos if r["nivel"] == "ALTO"]
@@ -2147,6 +2095,9 @@ def actualizar_situacion(data):
         partes.append("Acción recomendada: reforzar monitoreo de indicadores leading.")
     else:
         partes.append("Continuar con monitoreo de rutina.")
+
+    if len(riesgos) < total:
+        partes.append(f"Score parcial: {len(riesgos)} de {total} riesgos tienen datos.")
 
     texto = "  ".join(partes)
     color_borde = COLORES[nivel]
@@ -2231,7 +2182,8 @@ def actualizar_global_precios(_i, _c):
                 html.Div(f"USD {p['precio']:,.2f}", style={
                     "fontSize": "13px", "fontWeight": "600", "color": COLORES["texto"],
                 }),
-                html.Div(f"{p['tendencia']} {p['cambio_pct']:+.1f}%", style={
+                html.Div("s/var." if p.get("sin_variacion") else
+                         f"{p['tendencia']} {p['cambio_pct']:+.1f}%", style={
                     "fontSize": "11px", "fontWeight": "500",
                     "color": p["color"], "minWidth": "60px", "textAlign": "right",
                 }),
@@ -2239,6 +2191,11 @@ def actualizar_global_precios(_i, _c):
         ]))
 
     # Ratio soja/maíz
+    if not filas:
+        return [_lbl("Precios CBOT Chicago"),
+                html.Div("Sin datos en este momento.",
+                         style={"fontSize": "12px", "color": COLORES["texto2"]})], ts_label
+
     soja_p = precios.get("soja", {}).get("precio", 0)
     maiz_p = precios.get("maiz", {}).get("precio", 0)
     ratio_div = []
@@ -2258,7 +2215,7 @@ def actualizar_global_precios(_i, _c):
         ])]
 
     return [
-        _lbl("Precios CBOT Chicago — tiempo real"),
+        _lbl("Precios CBOT Chicago — variación diaria"),
         *filas,
         *ratio_div,
         html.Div("Fuente: Yahoo Finance / CBOT", style={

@@ -6,9 +6,9 @@ Responde la pregunta clave del análisis operacional:
 
 Metodología:
   - N simulaciones (default 10.000)
-  - En cada simulación, cada riesgo tiene P% de activarse
-  - Cuando se activa, su score sube entre umbral_alerta y 1.0
-  - Se calcula el score global resultante
+  - En cada simulación se perturban las lecturas (ruido gaussiano) y la
+    capacidad de mitigación
+  - Se recalcula cada riesgo con datos y el score global resultante
   - Se construye la distribución de resultados
 
 Salida:
@@ -29,6 +29,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.risk_scorer import NivelRiesgo, ScorerRiesgo, LecturaIndicador, COLORES_NIVEL
+
+
+# Indicadores que pueden ser negativos (no se acotan en cero al perturbar)
+INDICADORES_CON_SIGNO = ("temperatura", "indice_sequia", "variacion_")
 
 
 @dataclass
@@ -270,7 +274,10 @@ class SimuladorMonteCarlo:
         perturbadas = []
         for l in lecturas:
             ruido = np.random.normal(0, abs(l.valor) * 0.15 + 0.01)
-            nuevo_val = max(0.0, l.valor + ruido)
+            nuevo_val = l.valor + ruido
+            # Solo las magnitudes físicas no negativas se acotan en cero
+            if not l.nombre.startswith(INDICADORES_CON_SIGNO):
+                nuevo_val = max(0.0, nuevo_val)
             perturbadas.append(LecturaIndicador(l.nombre, nuevo_val, fuente="simulacion"))
         return perturbadas
 
@@ -294,10 +301,11 @@ class SimuladorMonteCarlo:
                 critico = niveles.get("critico", 0)
                 alerta  = niveles.get("alerta", 0)
                 # Forzar el valor al lado más crítico del umbral
+                margen = abs(critico) * intensidad * 0.3
                 if critico < alerta:
-                    valor_forzado = critico * (1 - intensidad * 0.3)
+                    valor_forzado = critico - margen
                 else:
-                    valor_forzado = critico * (1 + intensidad * 0.3)
+                    valor_forzado = critico + margen
 
                 # Reemplazar o agregar la lectura
                 lecturas_mod = [
@@ -312,6 +320,7 @@ class SimuladorMonteCarlo:
         return lecturas_mod
 
     def _score_global(self, resultados) -> float:
+        resultados = [r for r in resultados if r.evaluado]
         if not resultados:
             return 0.0
         suma = sum(r.score * self.PESOS_NIVEL[r.nivel] for r in resultados)
