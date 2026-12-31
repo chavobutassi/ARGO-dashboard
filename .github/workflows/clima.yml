@@ -1,0 +1,43 @@
+name: clima
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # cada hora
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clima
+
+jobs:
+  recolectar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - run: python scripts/recolectar_clima.py "$RUNNER_TEMP/clima.json"
+      - name: Publicar en la rama datos
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin refs/heads/datos >/dev/null; then
+            git fetch --depth=1 origin datos
+            git worktree add --detach ../datos FETCH_HEAD
+            cd ../datos
+          else
+            git worktree add --detach ../datos
+            cd ../datos
+            git checkout --orphan datos
+            git rm -rfq .
+          fi
+          cp "$RUNNER_TEMP/clima.json" clima.json
+          git add clima.json
+          git commit -qm "clima $(date -u +%FT%H:%MZ)"
+          git push -q origin HEAD:refs/heads/datos

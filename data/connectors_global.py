@@ -532,6 +532,8 @@ class ConectorGlobal:
                     "descripcion": (
                         f"{pos_arg['produccion_mm']} MM tn — {pos_arg['pct_global']}% de la producción global. "
                         "Cualquier variación en clima o política cambiaria impacta directamente el precio mundial."
+                        + (" (Cifra de referencia fija: FAOSTAT no disponible.)"
+                           if pos_arg.get("referencia") else "")
                     ),
                     "impacto":   "MEDIO",
                     "color":     "#378ADD",

@@ -31,6 +31,7 @@ import requests
 import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+from data.clima_programado import respuesta_guardada, solo_pronostico
 from data.connectors import consultar_gasoil
 from data.retenciones import retenciones_vigentes
 from data.unidades import FACTOR_CENTAVOS_BU_A_USD_TN, es_plausible
@@ -414,9 +415,13 @@ class ConectorAgro:
                 "&forecast_days=7"
                 "&timezone=America/Argentina/Buenos_Aires"
             )
-            resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
-            resp.raise_for_status()
-            raw = resp.json()
+            guardada = respuesta_guardada(lat, lon)
+            if guardada is not None:
+                raw = solo_pronostico(guardada)
+            else:
+                resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
+                resp.raise_for_status()
+                raw = resp.json()
 
             curr = raw["current"]
             daily = raw["daily"]
@@ -460,8 +465,9 @@ class ConectorAgro:
                 "alerta_helada":          dias_helada > 0,
                 "alerta_sequia":          lluvia_7d < 5 and curr["relative_humidity_2m"] < 40,
                 "timestamp":              curr["time"],
-                "fuente":                 "Open-Meteo (tiempo real + pronóstico 7d)",
-                "origen_lluvia":          ORIGEN_VIVO,
+                "fuente":                 "Open-Meteo (pronóstico 7d)",
+                "origen_lluvia":          (f"pronóstico · {curr['time'][11:16]}"
+                                           if guardada is not None else ORIGEN_VIVO),
             }
 
             self._to_cache(clave, datos)
