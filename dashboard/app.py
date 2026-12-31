@@ -52,6 +52,8 @@ except ImportError as e:
         f"y verificá que exista  core/engine.py  y  core/risk_scorer.py\n"
     ) from e
 
+from data.calidad import evaluar_fuentes
+
 try:
     from core.simulador import SimuladorMonteCarlo
     MONTECARLO_DISPONIBLE = True
@@ -938,6 +940,12 @@ app.layout = html.Div(
                         html.Div(id="panel-semaforo"),
                     ]),
 
+                    # ── CALIDAD DE DATOS ─────────────────────
+                    html.Div(style=_card(), children=[
+                        _lbl("Calidad de datos"),
+                        dcc.Loading(html.Div(id="panel-calidad")),
+                    ]),
+
                     # ── SEÑALES DE MERCADO ───────────────────
                     html.Div(style=_card(), children=[
                         html.Div(style={
@@ -1376,6 +1384,45 @@ def actualizar_alertas(data):
 
 
 # ── 6. Semáforo por categoría ────────────────────────────────
+_COLOR_CALIDAD = {
+    "OK": "BAJO", "ATRASADA": "MEDIO", "PARCIAL": "MEDIO",
+    "REFERENCIA": "MEDIO", "SIN DATOS": "CRITICO",
+}
+
+
+@app.callback(Output("panel-calidad", "children"), Input("auto-refresh", "n_intervals"))
+def actualizar_calidad(_n):
+    informe = evaluar_fuentes()
+    fuentes = informe["fuentes"]
+    al_dia = sum(1 for f in fuentes if f["estado"] == "OK")
+    filas = []
+    for f in fuentes:
+        color = COLORES.get(_COLOR_CALIDAD.get(f["estado"]), COLORES["texto2"])
+        datos = [] if f["frecuencia"] == "—" else [f"frecuencia: {f['frecuencia']}"]
+        if f["ultimo_dato"]:
+            datos.append(f"último dato {f['ultimo_dato']}")
+        if f["registros"] is not None:
+            datos.append(f"registros: {f['registros']}")
+        filas.append(html.Div(
+            style={"padding": "7px 0", "borderBottom": f"0.5px solid {COLORES['borde']}"},
+            children=[
+                html.Div(style={"display": "flex", "gap": "8px"}, children=[
+                    html.Div(f["nombre"], style={"fontSize": "12px", "flex": "1",
+                                                 "color": COLORES["texto"]}),
+                    html.Div(f["estado"], style={"fontSize": "10px", "fontWeight": "700",
+                                                 "color": color, "whiteSpace": "nowrap"}),
+                ]),
+                html.Div(" · ".join(datos + ([f["detalle"]] if f["detalle"] else [])),
+                         style={"fontSize": "10px", "color": COLORES["texto2"]}),
+            ],
+        ))
+    return [
+        html.Div(f"{al_dia} de {len(fuentes)} fuentes al día · comprobado {informe['consultado']}",
+                 style={"fontSize": "11px", "color": COLORES["texto2"], "marginBottom": "4px"}),
+        *filas,
+    ]
+
+
 @app.callback(Output("panel-semaforo", "children"), Input("store-sitrep", "data"))
 def actualizar_semaforo(data):
     if not data:
