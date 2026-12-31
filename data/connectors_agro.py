@@ -31,6 +31,7 @@ import requests
 import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+from data import mercado_programado
 from data.clima_programado import respuesta_guardada, solo_pronostico
 from data.connectors import consultar_gasoil
 from data.retenciones import retenciones_vigentes
@@ -249,13 +250,13 @@ class ConectorAgro:
 
         for simbolo, (grano, nombre) in simbolos.items():
             try:
-                url = (
-                    f"https://query1.finance.yahoo.com/v8/finance/chart/{simbolo}"
-                    "?interval=1d&range=1y"
-                )
-                resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
-                resp.raise_for_status()
-                resultado = resp.json()["chart"]["result"][0]
+                cuerpo = mercado_programado.respuesta_guardada(simbolo)
+                if cuerpo is None:
+                    resp = requests.get(mercado_programado.url_yahoo(simbolo),
+                                        timeout=TIMEOUT, headers=HEADERS)
+                    resp.raise_for_status()
+                    cuerpo = resp.json()
+                resultado = cuerpo["chart"]["result"][0]
                 factor = FACTOR_CENTAVOS_BU_A_USD_TN[grano]
                 precio = round(resultado["meta"]["regularMarketPrice"] * factor, 2)
                 if not es_plausible(grano, precio):
