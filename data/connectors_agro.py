@@ -77,6 +77,7 @@ MIN_DIAS_HISTORIA = 120                                   # ruedas mínimas para
 
 # Puntos mínimos (de 100) con dato real para emitir VENDER/ESPERAR/ATENCION
 COBERTURA_MINIMA_PTS = 50
+COBERTURA_PARA_RECOMENDAR_PTS = 70   # con menos, el resultado es PRELIMINAR
 
 # Valores que el usuario puede cargar a mano (tienen prioridad sobre la API)
 CLAVES_MANUALES = (
@@ -715,6 +716,14 @@ class ConectorAgro:
             descripcion = (
                 f"Datos insuficientes para recomendar ({max_score}/100 puntos evaluables). "
                 "Cargá valores manuales o reintentá más tarde."
+            )
+        elif max_score < COBERTURA_PARA_RECOMENDAR_PTS:
+            # Alcanza para mostrar el puntaje, no para recomendar una acción
+            recomendacion = "PRELIMINAR"
+            color = "#888780"
+            descripcion = (
+                "Información insuficiente para recomendar vender o esperar "
+                f"(se requieren {COBERTURA_PARA_RECOMENDAR_PTS}/100 puntos evaluados)."
             )
         elif score_pct >= 70:
             recomendacion = "VENDER"

@@ -2534,10 +2534,10 @@ def actualizar_panel_agro_macro(zona, cultivo, campaña, _clicks, _sitrep,
 
     color_rec = {"VENDER": COLORES["BAJO"], "ESPERAR": COLORES["MEDIO"],
                  "ATENCION": COLORES["CRITICO"],
-                 "SIN DATOS": COLORES["texto2"]}.get(recomendacion, COLORES["MEDIO"])
+                 "SIN DATOS": COLORES["texto2"], "PRELIMINAR": COLORES["texto2"]}.get(recomendacion, COLORES["MEDIO"])
     fondo_rec = {"VENDER": COLORES["fondo_bajo"], "ESPERAR": COLORES["fondo_medio"],
                  "ATENCION": COLORES["fondo_critico"],
-                 "SIN DATOS": COLORES["fondo"]}.get(recomendacion, COLORES["fondo_medio"])
+                 "SIN DATOS": COLORES["fondo"], "PRELIMINAR": COLORES["fondo"]}.get(recomendacion, COLORES["fondo_medio"])
 
     # Etiquetas legibles
     zona_labels = {
