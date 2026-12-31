@@ -1,4 +1,4 @@
-name: clima
+name: datos
 
 on:
   schedule:
@@ -21,10 +21,18 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install requests
-      - run: python scripts/recolectar_clima.py "$RUNNER_TEMP/clima.json"
+      # Cada fuente por separado: si una falla, la otra igual se publica y la
+      # que falló conserva su último archivo válido
+      - id: clima
+        continue-on-error: true
+        run: python scripts/recolectar_clima.py "$RUNNER_TEMP/clima.json"
+      - id: mercado
+        continue-on-error: true
+        run: python scripts/recolectar_mercado.py "$RUNNER_TEMP/mercado.json"
       - name: Publicar en la rama datos
         run: |
           set -e
+          raiz="$PWD"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git ls-remote --exit-code origin refs/heads/datos >/dev/null; then
@@ -37,7 +45,14 @@ jobs:
             git checkout --orphan datos
             git rm -rfq .
           fi
-          cp "$RUNNER_TEMP/clima.json" clima.json
-          git add clima.json
-          git commit -qm "clima $(date -u +%FT%H:%MZ)"
+          for f in clima.json mercado.json; do
+            if [ -f "$RUNNER_TEMP/$f" ]; then cp "$RUNNER_TEMP/$f" "$f"; git add "$f"; fi
+          done
+          python "$raiz/scripts/historial.py" . "$RUNNER_TEMP/clima.json" "$RUNNER_TEMP/mercado.json"
+          if [ -d historial ]; then git add historial; fi
+          if git diff --cached --quiet; then echo "Sin datos nuevos"; exit 0; fi
+          git commit -qm "datos $(date -u +%FT%H:%MZ)"
           git push -q origin HEAD:refs/heads/datos
+      - name: Avisar si alguna fuente falló
+        if: steps.clima.outcome == 'failure' || steps.mercado.outcome == 'failure'
+        run: exit 1

@@ -121,6 +121,41 @@ assert estados["Productores — FAOSTAT"] == "REFERENCIA"
 assert not any("http" in f["detalle"] for f in informe["fuentes"]), informe
 CP._cache.clear(); Q._cache.clear()
 
+import json
+import os
+import sys
+# 10. Mercado programado y historial
+import csv, tempfile
+from data import mercado_programado as MP
+from data.connectors_agro import ConectorAgro
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+import historial, recolectar_mercado
+chart = {"chart": {"result": [{"meta": {"regularMarketPrice": 1100, "regularMarketTime": 1},
+                               "indicators": {"quote": [{"close": [1000] * 250}]}}]}}
+paquete = {"obtenido": datetime.now(timezone.utc).isoformat(), "fuente": "Yahoo",
+           "simbolos": {s: chart for s in MP.SIMBOLOS}}
+def solo_mercado(url, **k):
+    return R(paquete) if "mercado.json" in url else caida()
+MP._cache.clear()
+with mock.patch("requests.get", side_effect=solo_mercado):
+    d = ConectorAgro().precios_cbot_chicago()
+assert d["soja_percentil_12m"] == 100.0, d
+MP._cache.clear()
+with tempfile.TemporaryDirectory() as tmp:
+    ruta = os.path.join(tmp, "mercado.json")
+    json.dump(paquete, open(ruta, "w"))
+    historial.main(tmp, [ruta]); historial.main(tmp, [ruta, os.path.join(tmp, "no-existe.json")])
+    archivo = os.listdir(os.path.join(tmp, "historial"))[0]
+    assert len(list(csv.reader(open(os.path.join(tmp, "historial", archivo))))) == 7  # encabezado + 2x3
+    # descarga incompleta: no escribe nada
+    destino = os.path.join(tmp, "nuevo.json")
+    with mock.patch("requests.get", side_effect=caida), mock.patch("time.sleep"):
+        try:
+            recolectar_mercado.main(destino)
+        except Exception:
+            pass
+    assert not os.path.exists(destino)
+
 # 6. La primera visita tras arrancar responde bien (sin ids duplicados)
 from dashboard.app import server
 assert server.test_client().get("/").status_code == 200

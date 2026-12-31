@@ -10,7 +10,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timedelta, timezone
 
-from data import clima_programado
+from data import clima_programado, mercado_programado
 from data.connectors import ConectorDatos, consultar_gasoil
 from data.connectors_agro import ConectorAgro
 from data.connectors_global import ConectorGlobal
@@ -74,7 +74,15 @@ def _cbot():
     datos = ConectorAgro().precios_cbot_chicago()
     n = sum(1 for k in datos if k.endswith("_chicago_usd_tn"))
     estado = OK if n == 3 else PARCIAL if n else SIN_DATOS
-    return _r(estado, registros=n, detalle="La fuente no informa la fecha del precio")
+    try:
+        obtenido = datetime.fromisoformat(mercado_programado.descargar()["obtenido"])
+    except (KeyError, TypeError, ValueError):
+        return _r(estado, registros=n, detalle="Consulta directa, sin recolección programada")
+    fecha = obtenido.astimezone(_HORA_AR).strftime("%d/%m %H:%M")
+    if datetime.now(timezone.utc) - obtenido > mercado_programado.MAX_ANTIGUEDAD:
+        return _r(ATRASADA if n else SIN_DATOS, fecha, n,
+                  "La recolección programada está atrasada")
+    return _r(estado, fecha, n, "Recolección programada")
 
 
 def _dolar():
