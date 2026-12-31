@@ -53,6 +53,8 @@ except ImportError as e:
     ) from e
 
 from data.calidad import evaluar_fuentes
+from data.calendario import (CALENDARIO, FUENTE, MESES, URL as URL_CALENDARIO,
+                             estado_cosecha, etapa, mes_actual)
 
 try:
     from core.simulador import SimuladorMonteCarlo
@@ -2615,6 +2617,9 @@ def actualizar_panel_agro_macro(zona, cultivo, campaña, _clicks, _sitrep,
     ventana  = clima.get("ventana_cosecha_ok")
     gasoil   = logistica.get("gasoil_ars_litro")
 
+    mes     = mes_actual()
+    cosecha = estado_cosecha(cultivo, mes, ventana)
+
     def _fmt(v, plantilla):
         """Formatea un valor o devuelve N/D si no hay dato."""
         return "N/D" if v is None else plantilla.format(v)
@@ -2649,10 +2654,12 @@ def actualizar_panel_agro_macro(zona, cultivo, campaña, _clicks, _sitrep,
              origen=clima.get("origen_lluvia", "sin dato")),
         _kpi("Gasoil",           _fmt(gasoil, "${:,.0f}/L"),
              origen=logistica.get("origen_gasoil", "sin dato")),
-        _kpi("Ventana cosecha",
-             "N/D" if ventana is None else ("Abierta" if ventana else "Cerrada"),
-             None if ventana is None else
-             (COLORES["BAJO"] if ventana else COLORES["CRITICO"])),
+        _kpi("Cosecha",
+             cosecha,
+             {"Abierta": COLORES["BAJO"], "Cerrada": COLORES["CRITICO"]}.get(cosecha),
+             origen=("calendario + clima 7d" if cosecha in ("Abierta", "Cerrada")
+                     else "según calendario" if cosecha == "Fuera de época"
+                     else "sin dato")),
         _kpi("Heladas 7d",
              _fmt(heladas, "{} días"),
              None if heladas is None else
@@ -2712,7 +2719,66 @@ def actualizar_panel_agro_macro(zona, cultivo, campaña, _clicks, _sitrep,
                    "fontSize": "12px", "color": COLORES["MEDIO"]}
         ))
 
-    return [header, desc_div, kpis, factores_div, *alertas], visible
+    return [header, desc_div, kpis, _calendario(cultivo, mes, _lbl),
+            factores_div, *alertas], visible
+
+
+def _calendario(cultivo, mes, etiqueta):
+    """Grilla de 12 meses: S = siembra, C = cosecha; resalta el mes y el cultivo."""
+    nombres = {"soja": "Soja", "maiz": "Maíz", "trigo": "Trigo", "girasol": "Girasol"}
+    grilla = {"display": "grid", "gridTemplateColumns": "58px repeat(12, minmax(0, 1fr))",
+              "gap": "2px", "alignItems": "center", "marginBottom": "2px"}
+    centro = {"fontSize": "10px", "textAlign": "center", "borderRadius": "3px",
+              "padding": "3px 0"}
+
+    def _mes(n, texto, color, fondo):
+        return html.Div(texto, style={
+            **centro, "color": color, "backgroundColor": fondo,
+            "border": f"1px solid {COLORES['texto'] if n == mes else 'transparent'}",
+        })
+
+    filas = [html.Div(style=grilla, children=[html.Div()] + [
+        _mes(n, MESES[n - 1][0].upper(), COLORES["texto2"], "transparent")
+        for n in range(1, 13)
+    ])]
+    for clave in ("trigo", "girasol", "maiz", "soja"):
+        elegido = clave == cultivo
+        celdas = []
+        for n in range(1, 13):
+            fase = etapa(clave, n)
+            texto, color, fondo = {
+                "Siembra":     ("S", COLORES["BAJO"],   COLORES["fondo_bajo"]),
+                "Cosecha":     ("C", COLORES["MEDIO"],  COLORES["fondo_medio"]),
+                "Desarrollo":  ("·", COLORES["texto2"], COLORES["fondo"]),
+                "Sin labores": ("",  COLORES["texto2"], "transparent"),
+            }[fase]
+            celdas.append(_mes(n, texto, color, fondo))
+        filas.append(html.Div(style=grilla, children=[
+            html.Div(nombres[clave], style={
+                "fontSize": "11px", "fontWeight": "700" if elegido else "400",
+                "color": COLORES["texto"] if elegido else COLORES["texto2"]}),
+            *celdas,
+        ]))
+
+    c = CALENDARIO[cultivo]
+    fase = etapa(cultivo, mes)
+    hoy = {"Siembra": "época de siembra", "Cosecha": "época de cosecha",
+           "Desarrollo": "cultivo en desarrollo",
+           "Sin labores": "sin siembra ni cosecha"}[fase]
+    return html.Div(style={"marginBottom": "16px"}, children=[
+        etiqueta("Calendario de siembra y cosecha"),
+        html.Div(f"{nombres[cultivo]} en {MESES[mes - 1]}: {hoy}.",
+                 style={"fontSize": "12px", "fontWeight": "600", "color": COLORES["texto"]}),
+        html.Div(f"Siembra: {c['estacion_siembra']}. Cosecha: {c['estacion_cosecha']}.",
+                 style={"fontSize": "11px", "color": COLORES["texto2"],
+                        "marginBottom": "8px"}),
+        *filas,
+        html.Div(["S siembra · C cosecha · punto: desarrollo. Las fechas varían por zona "
+                  "y año. Fuente: ",
+                  html.A(FUENTE, href=URL_CALENDARIO, target="_blank",
+                         style={"color": COLORES["texto2"]})],
+                 style={"fontSize": "9px", "color": COLORES["texto2"], "marginTop": "4px"}),
+    ])
 
 
 # ── Valores manuales: cargar y guardar en el servidor ─────────

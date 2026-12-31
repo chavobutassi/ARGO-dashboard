@@ -181,3 +181,21 @@ from dashboard.app import server
 assert server.test_client().get("/").status_code == 200
 
 print("OK test_datos_confiables")
+
+# ── Calendario de siembra y cosecha ──────────────────────────
+from data import calendario as cal
+
+assert cal.etapa("trigo", 6) == "Siembra"
+assert cal.etapa("trigo", 12) == "Cosecha"
+assert cal.etapa("soja", 12) == "Siembra"
+assert cal.etapa("soja", 2) == "Desarrollo"
+assert cal.etapa("girasol", 6) == "Sin labores"
+# Con buen clima pero fuera de época, la cosecha no figura como abierta
+assert cal.estado_cosecha("soja", 12, True) == "Fuera de época"
+assert cal.estado_cosecha("soja", 5, True) == "Abierta"
+assert cal.estado_cosecha("soja", 5, False) == "Cerrada"
+assert cal.estado_cosecha("soja", 5, None) == "N/D"
+for c in cal.CALENDARIO.values():
+    meses = c["siembra"] + c["cosecha"] + c["desarrollo"]
+    assert len(meses) == len(set(meses)), "un mes no puede tener dos etapas"
+print("Calendario: OK")
