@@ -229,3 +229,22 @@ assert "error" in controlar("S1-D2-D2", None, 10)
 assert "error" in controlar("S1-D2-D2", 45, 0)
 assert "error" in controlar("otro", 15, 10)
 print("Peso: OK")
+
+# ── Datos propios de logística y hora argentina ─────────────
+import time as _time
+from datetime import datetime as _dt, timezone as _tz
+import dashboard.app as dapp
+
+assert _time.timezone == 3 * 3600, "las horas deben mostrarse en UTC-3"
+correr = getattr(dapp.correr_analisis, "__wrapped__", dapp.correr_analisis)
+def analizar(camiones, silo):
+    return correr(None, None, camiones, silo, "agro", "pampa_humeda", "soja", None, None)
+with mock.patch("requests.get", side_effect=lambda url, **k: caida()):
+    sin = analizar(None, None)[3]
+    con = analizar(0, 1500)          # 0 camiones es un dato válido
+assert sin["fuentes"]["camiones_disponibles"] == "sin dato"
+assert con[3]["n_real"] == sin["n_real"] + 2, (sin["n_real"], con[3]["n_real"])
+logistica = [r for r in con[0]["riesgos"] if "logistica" in r["nombre"].lower()]
+assert logistica and logistica[0]["nivel"] != "SIN DATOS", con[0]["riesgos"]
+assert "camiones_disponibles" not in analizar(-1, None)[0]["lecturas"]
+print("Logística y hora: OK")
