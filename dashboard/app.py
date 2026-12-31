@@ -54,6 +54,7 @@ except ImportError as e:
 
 from data.calidad import evaluar_fuentes
 from data.margen import calcular as calcular_margen
+from data.peso import CONFIGURACIONES, controlar as controlar_peso
 from data.calendario import (CALENDARIO, FUENTE, MESES, URL as URL_CALENDARIO,
                              estado_cosecha, etapa, mes_actual)
 
@@ -241,6 +242,42 @@ CAMPOS_MANUALES = [
 ]
 
 
+# ── Control de peso del camión ──────────────────────────────
+def _panel_peso() -> html.Div:
+    def _campo(id_, etiqueta, ayuda):
+        return html.Div(children=[
+            html.Div(etiqueta, style={"fontSize": "10px", "color": COLORES["texto2"],
+                                      "marginBottom": "4px"}),
+            dcc.Input(
+                id=id_, type="number", min=0, step="any", debounce=True,
+                placeholder=ayuda, persistence=True, persistence_type="local",
+                style={"width": "100%", "fontSize": "12px", "padding": "6px 8px",
+                       "borderRadius": "6px", "boxSizing": "border-box",
+                       "border": f"1px solid {COLORES['borde']}",
+                       "backgroundColor": COLORES["fondo"], "color": COLORES["texto"]},
+            ),
+        ])
+
+    return html.Div(id="sec-peso", style=_card(), children=[
+        _lbl("Control de peso del camión"),
+        dcc.Dropdown(
+            id="peso-config", clearable=False, searchable=False, value="S1-D2-D2",
+            persistence=True, persistence_type="local",
+            options=[{"label": n, "value": k} for k, (n, _) in CONFIGURACIONES.items()],
+            style={"fontSize": "12px", "marginBottom": "8px"},
+        ),
+        html.Div(style={"display": "grid", "gap": "8px",
+                        "gridTemplateColumns": "repeat(auto-fill, minmax(140px, 1fr))"},
+                 children=[_campo("peso-tara", "Tara, camión vacío (t)", "ej. 15"),
+                           _campo("peso-carga", "Carga (t)", "opcional")]),
+        html.Div(id="peso-resultado", style={"marginTop": "12px"}),
+        html.Div("Solo controla el peso total. También se pesa cada eje, y puentes o "
+                 "rutas provinciales pueden tener límites menores. Fuente: Decreto "
+                 "689/2026.",
+                 style={"fontSize": "10px", "color": COLORES["texto2"], "marginTop": "8px"}),
+    ])
+
+
 # ── Margen por hectárea (datos del usuario, guardados en su navegador) ──
 _CULTIVOS_MARGEN = ("soja", "maiz", "trigo", "girasol")
 _CAMPOS_MARGEN = [
@@ -278,7 +315,7 @@ def _panel_margen() -> html.Div:
                      children=[_campo(cultivo, *c) for c in _CAMPOS_MARGEN]),
             html.Div(id=f"margen-resultado-{cultivo}", style={"marginTop": "12px"}),
         ]))
-    return html.Div(style=_card(), children=[
+    return html.Div(id="sec-margen", style=_card(), children=[
         html.Div(id="margen-titulo"),
         html.Div("Calculá con tus números. Se guardan solo en este navegador. "
                  "La pizarra local ya descuenta las retenciones: no las restes otra vez.",
@@ -818,6 +855,8 @@ app.layout = html.Div(
         # ── Contenido principal — 2 columnas ────────────────
         html.Div(className="argo-main", style={"padding": "16px 20px"}, children=[
 
+            html.Div(id="atajos", style=_card({"marginBottom": "14px"})),
+
             # ══ GRILLA PRINCIPAL: izquierda + derecha ══════════
             html.Div(className="argo-grid", style={
                 "display": "grid",
@@ -918,6 +957,9 @@ app.layout = html.Div(
 
                     # ── MARGEN POR HECTÁREA ──────────────────
                     _panel_margen(),
+
+                    # ── PESO DEL CAMIÓN ──────────────────────
+                    _panel_peso(),
 
                     # ── ZONA 3 ANÁLISIS ──────────────────────
                     html.Div(style={
@@ -2816,7 +2858,7 @@ def _calendario(cultivo, mes, etiqueta):
     hoy = {"Siembra": "época de siembra", "Cosecha": "época de cosecha",
            "Desarrollo": "cultivo en desarrollo",
            "Sin labores": "sin siembra ni cosecha"}[fase]
-    return html.Div(style={"marginBottom": "16px"}, children=[
+    return html.Div(id="sec-calendario", style={"marginBottom": "16px"}, children=[
         etiqueta("Calendario de siembra y cosecha"),
         html.Div(f"{nombres[cultivo]} en {MESES[mes - 1]}: {hoy}.",
                  style={"fontSize": "12px", "fontWeight": "600", "color": COLORES["texto"]}),
@@ -2889,6 +2931,58 @@ def _registrar_margen(cultivo):
 
 for _c in _CULTIVOS_MARGEN:
     _registrar_margen(_c)
+
+
+@app.callback(
+    Output("peso-resultado", "children"),
+    Input("peso-config", "value"), Input("peso-tara", "value"),
+    Input("peso-carga", "value"),
+)
+def mostrar_peso(config, tara, carga):
+    r = controlar_peso(config, tara, carga)
+    if "error" in r:
+        return html.Div(r["error"], style={"fontSize": "11px", "color": COLORES["texto2"]})
+    lineas = [html.Div(f"Podés cargar hasta {r['carga_maxima_t']:g} t "
+                       f"(máximo total {r['maximo_t']:g} t).",
+                       style={"fontSize": "12px", "color": COLORES["texto"]})]
+    if r["estado"]:
+        color = {"DENTRO DEL LÍMITE": COLORES["BAJO"], "EN TOLERANCIA": COLORES["MEDIO"],
+                 "EXCEDIDO": COLORES["CRITICO"]}[r["estado"]]
+        extra = {"EN TOLERANCIA": " · pasa solo por la tolerancia de 500 kg",
+                 "EXCEDIDO": f" · sobran {r['exceso_t'] or 0:g} t"}.get(r["estado"], "")
+        lineas.insert(0, html.Div(f"{r['estado']}: {r['total_t']:g} t{extra}",
+                                  style={"fontSize": "14px", "fontWeight": "700",
+                                         "color": color, "marginBottom": "4px"}))
+    return lineas
+
+
+# ── Accesos rápidos según el cultivo elegido ────────────────
+@app.callback(Output("atajos", "children"), Input("cultivo-selector", "value"))
+def mostrar_atajos(cultivo):
+    cultivo = cultivo or "soja"
+    nombre = {"soja": "Soja", "maiz": "Maíz", "trigo": "Trigo", "girasol": "Girasol"}[cultivo]
+    mes = mes_actual()
+    hoy = {"Siembra": "época de siembra", "Cosecha": "época de cosecha",
+           "Desarrollo": "cultivo en desarrollo",
+           "Sin labores": "sin siembra ni cosecha"}[etapa(cultivo, mes)]
+
+    def _boton(texto, destino):
+        return html.A(texto, href=f"#{destino}", style={
+            "fontSize": "12px", "textDecoration": "none", "color": COLORES["texto"],
+            "border": f"1px solid {COLORES['borde']}", "borderRadius": "16px",
+            "padding": "6px 12px", "whiteSpace": "nowrap"})
+
+    return [
+        html.Div(f"{nombre} en {MESES[mes - 1]}: {hoy}",
+                 style={"fontSize": "13px", "fontWeight": "700",
+                        "color": COLORES["texto"], "marginBottom": "8px"}),
+        html.Div(style={"display": "flex", "gap": "6px", "flexWrap": "wrap"}, children=[
+            _boton("Calendario", "sec-calendario"),
+            _boton("Venta", "zona-agro-wrapper"),
+            _boton("Margen", "sec-margen"),
+            _boton("Peso camión", "sec-peso"),
+        ]),
+    ]
 
 
 # ── Valores manuales: cargar y guardar en el servidor ─────────
