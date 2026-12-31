@@ -162,6 +162,20 @@ import inspect
 texto = inspect.getsource(venta)
 assert "Rosario sin descuento anormal" not in texto
 
+# 12. Con menos de 70 puntos evaluados no se recomienda vender
+MP._cache.clear(); CP._cache.clear()
+def mercado_y_clima(url, **k):
+    if "mercado.json" in url: return R(paquete)
+    if "clima.json" in url: caida()
+    if "open-meteo" in url: return clima("open-meteo forecast_days=7")
+    if "dolarapi" in url: return R({"compra": 1600, "venta": 1660})
+    caida()
+with mock.patch("requests.get", side_effect=mercado_y_clima):
+    ag = ConectorAgro()
+    d = ag.score_decision_venta(ag.snapshot_agro(), "soja", "pampa_humeda")
+assert d["cobertura_pts"] < 70 and d["recomendacion"] in ("PRELIMINAR", "SIN DATOS"), d
+MP._cache.clear()
+
 # 6. La primera visita tras arrancar responde bien (sin ids duplicados)
 from dashboard.app import server
 assert server.test_client().get("/").status_code == 200
