@@ -25,6 +25,7 @@ import requests
 import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+from data.clima_programado import respuesta_guardada
 from data.unidades import FACTOR_CENTAVOS_BU_A_USD_TN, es_plausible
 
 log = logging.getLogger("argo.data")
@@ -89,9 +90,11 @@ class ConectorDatos:
             "&timezone=auto"
         )
         try:
-            resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
-            resp.raise_for_status()
-            cuerpo = resp.json()
+            cuerpo = respuesta_guardada(lat, lon)
+            if cuerpo is None:
+                resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
+                resp.raise_for_status()
+                cuerpo = resp.json()
             raw = cuerpo["current"]
             diario = cuerpo.get("daily", {})
             lluvias = diario.get("precipitation_sum", [])
@@ -118,7 +121,7 @@ class ConectorDatos:
                 "humedad_pct":      raw["relative_humidity_2m"],
                 "codigo_clima":     raw["weather_code"],
                 "descripcion":      self._describir_clima(raw["weather_code"]),
-                "fuente":           "Open-Meteo (tiempo real)",
+                "fuente":           "Open-Meteo",
             }
             self._to_cache(clave, datos)
             log.info(f"Clima OK — {nombre_lugar}: {datos['temperatura_c']}°C, "

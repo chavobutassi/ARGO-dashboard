@@ -1861,7 +1861,7 @@ def actualizar_datasource_badge(ds):
     hora = ts[11:16] if len(ts) >= 16 else ""
 
     return [html.Div(
-        f"{icono}{n_real}/{n_total} indicadores con dato en vivo"
+        f"{icono}{n_real}/{n_total} indicadores con dato actual"
         + (f"  —  {hora}" if hora else ""),
         style={
             "fontSize": "11px", "fontWeight": "500",

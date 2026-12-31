@@ -76,6 +76,30 @@ assert retenciones_vigentes(date(2027, 1, 1)) == {"soja": .2375, "maiz": .0825, 
 assert retenciones_vigentes(date(2027, 12, 31))["soja"] == .21
 assert retenciones_vigentes(date(2028, 12, 31)) == {"soja": .15, "maiz": .055, "trigo": .055, "girasol": .03}
 
+# 7. Clima programado: se usa si es reciente y se descarta si está viejo
+from datetime import datetime, timedelta, timezone
+from data import clima_programado as CP
+
+def guardado(hace_horas):
+    cuerpo = clima("open-meteo past_days=30").json()
+    cuando = datetime.now(timezone.utc) - timedelta(hours=hace_horas)
+    def get(url, **k):
+        if "clima.json" in url:
+            return R({"obtenido": cuando.isoformat(), "zonas": {CP.clave(-33.0, -61.0): cuerpo}})
+        caida()
+    return get
+
+for horas, sirve in ((1, True), (7, False)):
+    CP._cache.clear()
+    with mock.patch("requests.get", side_effect=guardado(horas)):
+        d = ConectorDatos().clima_actual(-33.0, -61.0, "x")
+        assert (d.get("temperatura_minima_7d_c") == -3) is sirve, (horas, d)
+        if sirve:
+            from data.connectors_agro import ConectorAgro
+            a = ConectorAgro().clima_agro(-33.0, -61.0, "x")
+            assert a["lluvia_acumulada_7d_mm"] == 49      # solo pronóstico, sin los 30 días previos
+CP._cache.clear()
+
 # 6. La primera visita tras arrancar responde bien (sin ids duplicados)
 from dashboard.app import server
 assert server.test_client().get("/").status_code == 200
