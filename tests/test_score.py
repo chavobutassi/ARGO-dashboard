@@ -42,7 +42,8 @@ def show(tag, d):
     for f in d["factores"]: print("    ", f["factor"], "|", f["puntos"], "|", f["valor"])
 
 hist = serie(1000, 1300)            # centavos/bu: rango 12m ~ USD 367–478/tn
-base = {"soja_rosario_usd_tn": 340, "flete_ars_tn": 38000}
+# retención fija para que el test no dependa de la fecha del cronograma
+base = {"soja_rosario_usd_tn": 340, "flete_ars_tn": 38000, "ret_soja_pct": 33}
 
 # A) precio alto en el año + Rosario sobre paridad + flete razonable
 snap, d = run(1290, hist, base); show("A alto", d)

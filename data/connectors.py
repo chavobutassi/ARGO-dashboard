@@ -31,6 +31,26 @@ log = logging.getLogger("argo.data")
 
 TIMEOUT = 10
 HEADERS = {"User-Agent": "ARGO-DataConnector/1.0"}
+DIAS_ACUMULADO = 30          # ventana de la lluvia acumulada
+MAX_ANTIGUEDAD_GASOIL = 62   # días; un dato más viejo no se muestra como actual
+
+
+def consultar_gasoil() -> tuple[float, str]:
+    """(precio ARS/l, período). Lanza excepción si no hay un dato reciente."""
+    url = ("https://datos.gob.ar/api/3/action/datastore_search"
+           "?resource_id=80ac25de-a44a-4445-9215-0bbc5c6e9b40"
+           "&limit=1&sort=indice_tiempo desc")
+    resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
+    resp.raise_for_status()
+    fila = resp.json()["result"]["records"][0]
+    periodo = str(fila["indice_tiempo"])
+    fecha = datetime.fromisoformat((periodo + "-01")[:10])
+    if (datetime.now() - fecha).days > MAX_ANTIGUEDAD_GASOIL:
+        raise ValueError(f"último dato de gasoil demasiado viejo: {periodo}")
+    precio = float(fila["gasoil_grado_2"])
+    if precio <= 0:
+        raise ValueError("precio de gasoil no válido")
+    return precio, periodo
 
 
 class ConectorDatos:
@@ -64,12 +84,26 @@ class ConectorDatos:
             f"?latitude={lat}&longitude={lon}"
             "&current=temperature_2m,precipitation,wind_speed_10m,"
             "weather_code,relative_humidity_2m"
+            "&daily=precipitation_sum,temperature_2m_min"
+            f"&past_days={DIAS_ACUMULADO}&forecast_days=7"
             "&timezone=auto"
         )
         try:
             resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
             resp.raise_for_status()
-            raw = resp.json()["current"]
+            cuerpo = resp.json()
+            raw = cuerpo["current"]
+            diario = cuerpo.get("daily", {})
+            lluvias = diario.get("precipitation_sum", [])
+            minimas = diario.get("temperature_2m_min", [])
+
+            # [0:30] son los 30 días cerrados; [30] es hoy; el resto, pronóstico
+            pasados = [v for v in lluvias[:DIAS_ACUMULADO] if v is not None]
+            acumulada = (round(sum(pasados), 1)
+                         if len(pasados) >= DIAS_ACUMULADO - 3 else None)
+            proximas = [v for v in minimas[DIAS_ACUMULADO:] if v is not None]
+            lluvia_hoy = (lluvias[DIAS_ACUMULADO]
+                          if len(lluvias) > DIAS_ACUMULADO else None)
 
             datos = {
                 "lugar":            nombre_lugar,
@@ -77,7 +111,9 @@ class ConectorDatos:
                 "lon":              lon,
                 "timestamp":        raw["time"],
                 "temperatura_c":    raw["temperature_2m"],
-                "precipitacion_mm": raw["precipitation"],
+                "precipitacion_mm": lluvia_hoy,
+                "precipitacion_acumulada_30d_mm": acumulada,
+                "temperatura_minima_7d_c": min(proximas) if proximas else None,
                 "viento_kmh":       raw["wind_speed_10m"],
                 "humedad_pct":      raw["relative_humidity_2m"],
                 "codigo_clima":     raw["weather_code"],
@@ -90,8 +126,8 @@ class ConectorDatos:
             return datos
 
         except Exception as e:
-            log.warning(f"Clima no disponible ({e}) — usando valores de fallback")
-            return self._fallback_clima(nombre_lugar)
+            log.warning(f"Clima no disponible ({e}) — sin dato")
+            return {"lugar": nombre_lugar, "fuente": "sin dato"}
 
     def clima_multiple(self, ubicaciones: list[dict]) -> list[dict]:
         """
@@ -108,7 +144,7 @@ class ConectorDatos:
     def precios_commodities(self) -> dict:
         """
         Precios actuales de commodities clave para Argentina.
-        Fuentes en cascada: Yahoo Finance v8 → v7 → stooq → Alpha Vantage → fallback
+        Fuentes en cascada: Yahoo Finance v8 → stooq → sin dato
         """
         clave = "commodities"
         if cached := self._from_cache(clave):
@@ -139,7 +175,7 @@ class ConectorDatos:
                 errores += 1
 
         if errores == len(simbolos):
-            return self._fallback_commodities()
+            return {"timestamp": datetime.now().isoformat(), "fuente": "sin dato"}
 
         datos["fuente"] = "Yahoo Finance / stooq (tiempo real)"
         self._to_cache(clave, datos)
@@ -207,64 +243,38 @@ class ConectorDatos:
             datos = {
                 "usd_oficial_ars": float(valor),
                 "timestamp":        datetime.now().isoformat(),
-                "fuente":           "BCRA API oficial",
+                "fuente":           "dolarapi.com (dólar oficial)",
             }
             self._to_cache(clave, datos)
             log.info(f"Tipo de cambio OK — USD/ARS: {valor}")
             return datos
 
         except Exception as e:
-            log.warning(f"BCRA no disponible ({e}) — usando fallback")
-            return {
-                "usd_oficial_ars": 1050.0,
-                "timestamp":        datetime.now().isoformat(),
-                "fuente":           "fallback — valor de referencia",
-            }
+            log.warning(f"Tipo de cambio no disponible ({e}) — sin dato")
+            return {"timestamp": datetime.now().isoformat(), "fuente": "sin dato"}
 
     # ── COMBUSTIBLES — SEPA / MINEM ──────────────────────────
 
     def precio_combustibles(self) -> dict:
-        """
-        Precios de referencia de combustibles en Argentina.
-        Fuente: datos.gob.ar (SEPA)
-        Retorna precio promedio nacional del gasoil grado 2.
-        """
+        """Gasoil grado 2 desde datos.gob.ar. Sin dato reciente → sin valor."""
         clave = "combustibles"
         if cached := self._from_cache(clave):
             return cached
 
         try:
-            # SEPA/datos.gob.ar fue dado de baja en 2026.
-            # Fuente alternativa: Secretaría de Energía - precios de referencia
-            url = (
-                "https://datos.gob.ar/api/3/action/package_show"
-                "?id=energia-precios-surtidor---resolucion-3142016"
-            )
-            resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
-            resp.raise_for_status()
-            # Si responde, intentar extraer último precio disponible
-            raise ValueError("Usando fallback actualizado 2026")
-
-            ultimo = records[0]
-            datos = {
-                "gasoil_ars_litro": float(ultimo.get("gasoil_grado_2", 0)),
-                "nafta_super_ars_litro": float(ultimo.get("nafta_super", 0)),
-                "periodo":  ultimo.get("indice_tiempo", ""),
-                "timestamp": datetime.now().isoformat(),
-                "fuente":    "datos.gob.ar / SEPA",
-            }
-            self._to_cache(clave, datos)
-            return datos
-
+            gasoil, periodo = consultar_gasoil()
         except Exception as e:
-            log.warning(f"Combustibles no disponible ({e}) — usando valores reales 2026")
-            return {
-                "gasoil_ars_litro":      1650.0,   # YPF Diesel abril 2026
-                "nafta_super_ars_litro": 1999.0,   # YPF Súper abril 2026
-                "periodo":               "2026-04",
-                "fuente":                "referencia real abril 2026 (API no disponible)",
-                "timestamp":             datetime.now().isoformat(),
-            }
+            log.warning(f"Combustibles no disponible ({e}) — sin dato")
+            return {"timestamp": datetime.now().isoformat(), "fuente": "sin dato"}
+
+        datos = {
+            "gasoil_ars_litro": gasoil,
+            "periodo":          periodo,
+            "timestamp":        datetime.now().isoformat(),
+            "fuente":           "datos.gob.ar",
+        }
+        self._to_cache(clave, datos)
+        return datos
 
     # ── SNAPSHOT COMPLETO ─────────────────────────────────────
 
@@ -310,10 +320,10 @@ class ConectorDatos:
 
         mapeo = {
             "precipitacion_mm":          c.get("precipitacion_mm"),
-            "precipitacion_acumulada_mm": c.get("precipitacion_mm"),
+            "precipitacion_acumulada_mm": c.get("precipitacion_acumulada_30d_mm"),
             "viento_kmh":                c.get("viento_kmh"),
             "temperatura_c":             c.get("temperatura_c"),
-            "temperatura_minima_c":      c.get("temperatura_c"),
+            "temperatura_minima_c":      c.get("temperatura_minima_7d_c"),
             "humedad_pct":               c.get("humedad_pct"),
             "precio_soja_usd_tn":        p.get("soja"),
             "precio_maiz_usd_tn":        p.get("maiz"),
@@ -324,10 +334,14 @@ class ConectorDatos:
 
         lecturas = []
         for nombre, valor in mapeo.items():
-            if valor is not None and float(valor) > 0:
-                lecturas.append(
-                    LecturaIndicador(nombre, float(valor), fuente="api_publica")
-                )
+            # 0 mm de lluvia o temperaturas bajo cero son datos válidos
+            if valor is None:
+                continue
+            if nombre.startswith(("precio_", "petroleo_", "tipo_")) and float(valor) <= 0:
+                continue
+            lecturas.append(
+                LecturaIndicador(nombre, float(valor), fuente="api_publica")
+            )
         return lecturas
 
     # ── Cache interno ─────────────────────────────────────────
@@ -342,31 +356,6 @@ class ConectorDatos:
         if datetime.now() - entry["ts"] > timedelta(minutes=self._cache_minutos):
             return None
         return entry["datos"]
-
-    # ── Fallbacks ─────────────────────────────────────────────
-
-    def _fallback_clima(self, lugar: str) -> dict:
-        return {
-            "lugar":            lugar,
-            "temperatura_c":    18.0,
-            "precipitacion_mm": 5.0,
-            "viento_kmh":       20.0,
-            "humedad_pct":      65.0,
-            "descripcion":      "datos no disponibles — valores de referencia",
-            "fuente":           "fallback",
-        }
-
-    def _fallback_commodities(self) -> dict:
-        # Valores reales de referencia — mayo 2026
-        return {
-            "soja":           370.0,   # USD/tn Chicago ~1008 c/bu
-            "maiz":           185.0,   # USD/tn Chicago ~470 c/bu
-            "trigo":          215.0,   # USD/tn Chicago ~585 c/bu
-            "petroleo_wti":   62.0,    # USD/barril
-            "petroleo_brent":  66.0,   # USD/barril
-            "fuente":         "fallback — referencia mayo 2026",
-            "timestamp":      datetime.now().isoformat(),
-        }
 
     @staticmethod
     def _describir_clima(codigo: int) -> str:
@@ -405,9 +394,9 @@ if __name__ == "__main__":
 
     print("  Consultando clima (Open-Meteo)...")
     clima = c.clima_actual(-34.6037, -58.3816, "Buenos Aires")
-    print(f"  Temperatura:   {clima['temperatura_c']}°C")
-    print(f"  Precipitación: {clima['precipitacion_mm']} mm")
-    print(f"  Viento:        {clima['viento_kmh']} km/h")
+    print(f"  Temperatura:   {clima.get('temperatura_c', 'N/D')}°C")
+    print(f"  Precipitación: {clima.get('precipitacion_mm', 'N/D')} mm")
+    print(f"  Viento:        {clima.get('viento_kmh', 'N/D')} km/h")
     print(f"  Condición:     {clima.get('descripcion', 'N/D')}")
 
     print("\n  Consultando commodities (Yahoo Finance)...")
@@ -424,7 +413,6 @@ if __name__ == "__main__":
     print("\n  Consultando combustibles (SEPA)...")
     cb = c.precio_combustibles()
     print(f"  Gasoil:        ${cb.get('gasoil_ars_litro', 'N/D')}/litro")
-    print(f"  Nafta Super:   ${cb.get('nafta_super_ars_litro', 'N/D')}/litro")
 
     print("\n  Snapshot completo + conversión a lecturas ARGO...")
     snap = c.snapshot_completo()

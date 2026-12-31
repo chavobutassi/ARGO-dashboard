@@ -43,13 +43,17 @@ class CuadroSituacion:
     empresa: str
     sector: str
     timestamp: datetime
-    score_global: float
+    score_global: float | None     # None = datos insuficientes
     nivel_global: NivelRiesgo
     color_global: str
     riesgos: list[ResultadoRiesgo]
     alertas_activas: list[str]
     resumen_ejecutivo: str
     proxima_actualizacion: str = ""
+
+    @property
+    def riesgos_evaluados(self) -> list[ResultadoRiesgo]:
+        return [r for r in self.riesgos if r.evaluado]
 
     @property
     def riesgos_criticos(self) -> list[ResultadoRiesgo]:
@@ -69,16 +73,19 @@ class CuadroSituacion:
             "color_global":     self.color_global,
             "resumen_ejecutivo": self.resumen_ejecutivo,
             "alertas_activas":  self.alertas_activas,
+            "cobertura": {"evaluados": len(self.riesgos_evaluados),
+                          "total": len(self.riesgos)},
             "riesgos": [
                 {
                     "id":           r.id_riesgo,
                     "nombre":       r.nombre,
                     "categoria":    r.categoria,
-                    "score":        r.score,
+                    "score":        r.score if r.evaluado else None,
                     "nivel":        r.nivel.value,
                     "color":        r.color,
-                    "probabilidad": r.probabilidad_ajustada,
-                    "impacto":      r.impacto_ajustado,
+                    "probabilidad": r.probabilidad_ajustada if r.evaluado else None,
+                    "impacto":      r.impacto_ajustado if r.evaluado else None,
+                    "faltantes":    r.faltantes,
                     "indicadores":  r.indicadores_activos,
                     "mensaje":      r.alerta_mensaje,
                 }
@@ -112,6 +119,7 @@ class ArgoEngine:
         NivelRiesgo.MEDIO:   "#BA7517",
         NivelRiesgo.ALTO:    "#D85A30",
         NivelRiesgo.CRITICO: "#E24B4A",
+        NivelRiesgo.SIN_DATOS: "#888780",
     }
 
     def __init__(self, ruta_config: str, pesos_scorer: dict | None = None):
@@ -158,7 +166,7 @@ class ArgoEngine:
             empresa=self.empresa,
             sector=self.sector,
             timestamp=datetime.now(),
-            score_global=round(score_global, 3),
+            score_global=None if score_global is None else round(score_global, 3),
             nivel_global=nivel_global,
             color_global=self.COLORES_NIVEL[nivel_global],
             riesgos=resultados,
@@ -167,7 +175,8 @@ class ArgoEngine:
         )
 
         log.info(
-            f"Análisis completado — Score global: {score_global:.2f} "
+            f"Análisis completado — Score global: "
+            f"{'N/D' if score_global is None else format(score_global, '.2f')} "
             f"[{nivel_global.value}] — Alertas activas: {len(alertas)}"
         )
         return sitrep
@@ -179,8 +188,10 @@ class ArgoEngine:
         Score global ponderado.
         Los riesgos críticos tienen triple peso — principio de amenaza prioritaria.
         """
-        if not resultados:
-            return 0.0
+        # Con menos de la mitad de los riesgos evaluados no se informa global
+        evaluados = [r for r in resultados if r.evaluado]
+        if not evaluados or len(evaluados) * 2 < len(resultados):
+            return None
 
         pesos_nivel = {
             NivelRiesgo.CRITICO: 3.0,
@@ -189,11 +200,12 @@ class ArgoEngine:
             NivelRiesgo.BAJO:    0.5,
         }
 
-        suma_ponderada = sum(r.score * pesos_nivel[r.nivel] for r in resultados)
-        suma_pesos     = sum(pesos_nivel[r.nivel] for r in resultados)
+        suma_ponderada = sum(r.score * pesos_nivel[r.nivel] for r in evaluados)
+        suma_pesos     = sum(pesos_nivel[r.nivel] for r in evaluados)
         return suma_ponderada / suma_pesos
 
-    def _clasificar_global(self, score: float) -> NivelRiesgo:
+    def _clasificar_global(self, score: float | None) -> NivelRiesgo:
+        if score is None: return NivelRiesgo.SIN_DATOS
         if score >= 0.75: return NivelRiesgo.CRITICO
         if score >= 0.55: return NivelRiesgo.ALTO
         if score >= 0.30: return NivelRiesgo.MEDIO
@@ -209,12 +221,14 @@ class ArgoEngine:
         umbral_critico  = self.alertas_cfg["score_umbral_critico"]
 
         for r in resultados:
+            if not r.evaluado:
+                continue
             if r.score >= umbral_critico:
                 alertas.append(f"🔴 {r.alerta_mensaje}")
             elif r.score >= umbral_alerta:
                 alertas.append(f"🟡 {r.alerta_mensaje}")
 
-        if score_global >= umbral_critico:
+        if score_global is not None and score_global >= umbral_critico:
             alertas.insert(
                 0,
                 f"⛔ ALERTA GLOBAL: Score operacional crítico ({int(score_global*100)}/100). "
@@ -240,6 +254,7 @@ class ArgoEngine:
         lineas = [
             f"SITREP ARGO — {self.empresa}",
             f"Fecha: {fecha} | Sector: {self.sector.upper()}",
+            "Score operacional global: datos insuficientes" if score is None else
             f"Score operacional global: {int(score*100)}/100 — Nivel: {nivel.value}",
             "",
         ]
@@ -250,8 +265,11 @@ class ArgoEngine:
         if altos:
             nombres = ", ".join(r.nombre for r in altos)
             lineas.append(f"ALTO: {nombres}. Revisión y preparación de respuesta.")
-        if not criticos and not altos:
-            lineas.append("Operación dentro de parámetros normales. Monitoreo de rutina.")
+        sin_datos = [r.nombre for r in resultados if not r.evaluado]
+        if sin_datos:
+            lineas.append(f"SIN DATOS: {', '.join(sin_datos)}. No evaluados.")
+        if not criticos and not altos and score is not None:
+            lineas.append("Sin riesgos altos ni críticos entre los evaluados.")
 
         lineas += [
             "",

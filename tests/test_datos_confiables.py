@@ -1,0 +1,83 @@
+"""Regresiones: ningún valor inventado llega al score."""
+import os, sys
+from datetime import date
+from unittest import mock
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import numpy as np
+import requests
+
+from core.engine import ArgoEngine
+from core.risk_scorer import LecturaIndicador, NivelRiesgo
+from core.simulador import SimuladorMonteCarlo
+from data.connectors import ConectorDatos
+from data.connectors_global import ConectorGlobal
+from data.retenciones import retenciones_vigentes
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AGRO = os.path.join(RAIZ, "config", "agro_ejemplo.json")
+
+
+def caida(*a, **k):
+    raise requests.ConnectionError("sin red")
+
+
+class R:
+    status_code = 200
+    def __init__(s, p): s._p = p
+    def json(s): return s._p
+    def raise_for_status(s): pass
+
+
+# 1. Con todas las fuentes caídas no hay lecturas ni score
+with mock.patch("requests.get", side_effect=caida):
+    c = ConectorDatos()
+    assert c.snapshot_a_lecturas(c.snapshot_completo()) == []
+    assert set(ConectorGlobal().precios_globales_cbot()) <= {"timestamp", "fuente"}
+s = ArgoEngine(AGRO).analizar([])
+assert s.score_global is None and s.nivel_global == NivelRiesgo.SIN_DATOS
+assert s.alertas_activas == [] and all(r["score"] is None for r in s.to_dict()["riesgos"])
+
+# 2. Lluvia = 30 días cerrados; mínima = pronóstico; 0 mm y bajo cero se conservan
+def clima(url, **k):
+    if "open-meteo" not in url:
+        caida()
+    assert "past_days=30" in url
+    return R({"current": {"time": "t", "temperature_2m": 12, "precipitation": 9,
+                          "wind_speed_10m": 5, "weather_code": 0, "relative_humidity_2m": 50},
+              "daily": {"precipitation_sum": [0] * 30 + [7] * 7,
+                        "temperature_2m_min": [10] * 30 + [4, -3, 5, 6, 7, 8, 9]}})
+
+with mock.patch("requests.get", side_effect=clima):
+    c = ConectorDatos()
+    lect = {l.nombre: l.valor for l in c.snapshot_a_lecturas(c.snapshot_completo())}
+assert lect["precipitacion_acumulada_mm"] == 0.0
+assert lect["temperatura_minima_c"] == -3.0
+assert "precio_gasoil_ars" not in lect and "tipo_cambio" not in lect
+
+# 3. Cobertura parcial: se puntúa lo que tiene datos y se declara lo que falta
+s = ArgoEngine(AGRO).analizar([LecturaIndicador(k, v) for k, v in lect.items()]
+                              + [LecturaIndicador("precio_soja_usd_tn", 430)])
+d = s.to_dict()
+assert d["cobertura"] == {"evaluados": 3, "total": 4} and d["score_global"] is not None
+sequia = [r for r in d["riesgos"] if r["id"] == "RAGR-001"][0]
+assert sequia["faltantes"] == ["indice_sequia_palmer"]
+
+# 4. Monte Carlo conserva el signo
+np.random.seed(1)
+sim = SimuladorMonteCarlo(AGRO)
+p = sim._perturbar_lecturas([LecturaIndicador("indice_sequia_palmer", -2.4),
+                             LecturaIndicador("temperatura_minima_c", -3.0),
+                             LecturaIndicador("precipitacion_acumulada_mm", 0.0)])
+assert p[0].valor < 0 and p[1].valor < 0 and p[2].valor >= 0
+
+# 5. Retenciones por fecha
+assert retenciones_vigentes(date(2026, 12, 31)) == {"soja": .24, "maiz": .085, "trigo": .055, "girasol": .045}
+assert retenciones_vigentes(date(2027, 1, 1)) == {"soja": .2375, "maiz": .0825, "trigo": .055, "girasol": .0425}
+assert retenciones_vigentes(date(2027, 12, 31))["soja"] == .21
+assert retenciones_vigentes(date(2028, 12, 31)) == {"soja": .15, "maiz": .055, "trigo": .055, "girasol": .03}
+
+# 6. La primera visita tras arrancar responde bien (sin ids duplicados)
+from dashboard.app import server
+assert server.test_client().get("/").status_code == 200
+
+print("OK test_datos_confiables")

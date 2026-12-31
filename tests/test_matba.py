@@ -48,14 +48,15 @@ with mock.patch("requests.get", side_effect=get401), mock.patch("requests.post",
     assert "soja_rosario_usd_tn" not in d and "matba_token" not in ag._cache
 
 # 4) retenciones manuales
+from data.retenciones import retenciones_vigentes
 print("4) limpiar:", limpiar_manuales({"ret_soja_pct": "24", "ret_maiz_pct": 150, "ret_trigo_pct": -1, "ret_girasol_pct": 0}))
 with mock.patch("requests.get", side_effect=get), mock.patch("requests.post", side_effect=post):
     ag = ConectorAgro()
     base = ag.snapshot_agro(manuales=None)
-    man  = ag.snapshot_agro(manuales={"ret_soja_pct": 24})
+    man  = ag.snapshot_agro(manuales={"ret_soja_pct": 10})
     again = ag.snapshot_agro(manuales=None)
-    print("   soja neto ARS/tn  default:", base["tipo_cambio"].get("soja_precio_neto_ars_tn"), "| ret 24%:", man["tipo_cambio"].get("soja_precio_neto_ars_tn"))
+    print("   soja neto ARS/tn  default:", base["tipo_cambio"].get("soja_precio_neto_ars_tn"), "| ret 10%:", man["tipo_cambio"].get("soja_precio_neto_ars_tn"))
     print("   origen:", man["tipo_cambio"]["origen_retenciones"])
     assert man["tipo_cambio"]["soja_precio_neto_ars_tn"] > base["tipo_cambio"]["soja_precio_neto_ars_tn"]
-    assert again["tipo_cambio"]["retenciones"]["soja"] == 0.33   # no contamina la cache
+    assert again["tipo_cambio"]["retenciones"] == retenciones_vigentes()   # no contamina la cache
 print("TODO OK")
