@@ -109,6 +109,18 @@ assert calmo.nivel == NivelRiesgo.BAJO and calmo.score == 0.29, calmo
 activo = ScorerRiesgo().calcular(cfg, [LecturaIndicador("lluvia_mm", 90)], 0.0)
 assert activo.nivel == NivelRiesgo.CRITICO, activo
 
+# 9. Calidad de datos: con todo caído ninguna fuente externa figura OK
+from data import calidad as Q
+CP._cache.clear(); Q._cache.clear()
+with mock.patch("requests.get", side_effect=caida), mock.patch("requests.post", side_effect=caida):
+    informe = Q.evaluar_fuentes()
+estados = {f["nombre"]: f["estado"] for f in informe["fuentes"]}
+assert "OK" not in estados.values(), estados
+assert estados["Clima — Open-Meteo"] == "SIN DATOS"
+assert estados["Productores — FAOSTAT"] == "REFERENCIA"
+assert not any("http" in f["detalle"] for f in informe["fuentes"]), informe
+CP._cache.clear(); Q._cache.clear()
+
 # 6. La primera visita tras arrancar responde bien (sin ids duplicados)
 from dashboard.app import server
 assert server.test_client().get("/").status_code == 200
