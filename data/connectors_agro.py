@@ -719,7 +719,9 @@ class ConectorAgro:
         elif score_pct >= 70:
             recomendacion = "VENDER"
             color = "#639922"
-            descripcion = "Condiciones favorables. Precio en zona alta, ventana logística abierta y Rosario sin descuento anormal."
+            # Solo se nombra lo que efectivamente puntuó
+            evaluados = [f["factor"] for f in factores if "/" in str(f["puntos"]) and f["puntos"] != "N/D"]
+            descripcion = f"Condiciones favorables según: {', '.join(evaluados).lower()}."
         elif score_pct >= 45:
             recomendacion = "ESPERAR"
             color = "#BA7517"

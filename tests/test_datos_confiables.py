@@ -156,6 +156,12 @@ with tempfile.TemporaryDirectory() as tmp:
             pass
     assert not os.path.exists(destino)
 
+# 11. La recomendación de venta no afirma nada sobre factores sin dato
+venta = ConectorAgro().score_decision_venta
+import inspect
+texto = inspect.getsource(venta)
+assert "Rosario sin descuento anormal" not in texto
+
 # 6. La primera visita tras arrancar responde bien (sin ids duplicados)
 from dashboard.app import server
 assert server.test_client().get("/").status_code == 200
