@@ -7,7 +7,7 @@ Actualizado: 2027-01-01. **No está terminado** según los criterios de finaliza
 | Fase | Estado | Detalle |
 |---|---|---|
 | I Auditoría | Completa | `docs/ARQUITECTURA.md` |
-| II Arquitectura | Parcial | App única. Falta base central, usuarios y registro de auditoría |
+| II Arquitectura | Parcial | App única. Base central y auditoría en código (`operaciones/base.py`), inactivas hasta configurar Neon. Un solo usuario; faltan cuentas y permisos |
 | III Datos | Parcial | Validación y origen marcado. Operaciones: carga propia desde Excel (origen «real») |
 | IV Módulos | Completa en primera versión | 11 módulos con navegación lateral |
 | V Motor analítico | Completa sobre datos sintéticos | Autonomía, Monte Carlo, escenarios, sensibilidad, tendencia |
@@ -19,7 +19,7 @@ Actualizado: 2027-01-01. **No está terminado** según los criterios de finaliza
 
 ## Bloqueos (requieren decisión o credenciales del dueño)
 
-1. Base central permanente: la gratuita de Render vence; elegir Supabase o plan pago.
+1. Base central: elegido Neon (gratuito). Falta que el dueño cree el proyecto y cargue `DATABASE_URL` y `ARGO_PASSWORD` en Render.
 2. Modelo de IA: requiere clave de API con costo.
 3. Datos reales de operaciones: falta que el dueño cargue su primer archivo (plantilla en Sostenimiento). Se guarda solo en el navegador; compartirlo entre usuarios requiere la base central.
 4. Cotización Rosario (`MATBA_USER`, `MATBA_PASSWORD`) y USDA (`USDA_API_KEY`).
@@ -38,4 +38,4 @@ Fusión de módulos, carga de datos propios desde Excel e inglés.
 
 ## Próxima tarea
 
-Registro de ejecuciones y alertas de fallo de la recolección (no requiere decisiones). Luego, base central (requiere decisión).
+Verificar la base en producción cuando estén las variables. Registro de ejecuciones y alertas de fallo de la recolección.
