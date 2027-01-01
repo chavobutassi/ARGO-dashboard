@@ -37,10 +37,12 @@ def proteger(server) -> bool:
         if a and hmac.compare_digest((a.username or "").encode(), usuario.encode()) \
                 and hmac.compare_digest((a.password or "").encode(), clave.encode()):
             return None
+        cabeceras = {"WWW-Authenticate": 'Basic realm="ARGO"'}
         if a:  # solo cuenta cuando se envió una clave equivocada
             if len(fallos) > 5000:
                 fallos.clear()
             fallos[quien] = recientes + [ahora]
-        return Response("Acceso restringido", 401, {"WWW-Authenticate": 'Basic realm="ARGO"'})
+            cabeceras["X-RateLimit-Remaining"] = str(MAX_FALLOS - len(recientes) - 1)
+        return Response("Acceso restringido", 401, cabeceras)
 
     return True
