@@ -108,13 +108,20 @@ assert cliente.get("/_dash-layout").status_code == 200
 fn = {k: v["callback"].__wrapped__ for k, v in dapp.app.callback_map.items()}
 def llamar(salida, *args):
     return next(f for k, f in fn.items() if salida in k)(*args)
-for f in [i["id_frente"] for i in t["indice"] if i["dias_autonomia_min"] is not None]:
-    llamar("ops-autonomia", f), llamar("ops-flota", f), llamar("ops-prediccion", f)
-    etapas, camiones = llamar("sim-etapas", f)
-    llamar("sim-resultado", f, etapas, camiones, "auto", 60)
-for salida in ("ops-resumen", "ops-ambiente", "ops-decision", "ops-calidad"):
-    llamar(salida, None)
-llamar("asis-respuesta", 1, "¿Qué hago ahora?", None)
+def recorrer(mios, frentes_):
+    for f in frentes_:
+        for salida in ("ops-autonomia", "ops-flota", "ops-prediccion"):
+            llamar(salida, f, mios)
+        etapas, camiones = llamar("sim-etapas", f, mios)
+        llamar("sim-resultado", f, etapas, camiones, "auto", 60, mios)
+    for salida in ("ops-resumen", "ops-ambiente", "ops-decision", "ops-calidad"):
+        llamar(salida, None, mios)
+    llamar("sim-origen", mios)
+    llamar("ops-frente", mios, None)
+    llamar("asis-respuesta", 1, "Informe", None, mios)
+
+
+recorrer(None, [i["id_frente"] for i in t["indice"]])
 
 # Acceso opcional con clave
 from flask import Flask
@@ -133,3 +140,56 @@ assert app_g.test_client().get("/").status_code == 401
 assert app_g.test_client().get("/", headers=mal).status_code == 401
 assert app_g.test_client().get("/", headers=ok).status_code == 200
 print("Interfaz integrada y acceso: OK")
+
+# ── Datos propios desde Excel ───────────────────────────────
+import io
+from datetime import timedelta
+from openpyxl import load_workbook
+from operaciones import carga
+
+HOY = datos.hoy_argentina()
+
+
+def libro(**hojas):
+    wb = load_workbook(io.BytesIO(carga.plantilla()))
+    for nombre, filas in hojas.items():
+        titulos = [c.value for c in wb[nombre][1]]
+        for f in filas:
+            wb[nombre].append([f.get(c) for c in titulos])
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+base_ok = dict(
+    frentes=[{"id_frente": "A", "nombre": "Campo A"}],
+    stock=[{"id_frente": "A", "id_insumo": "GASOIL", "insumo": "Gasoil", "unidad": "m3",
+            "cantidad_actual": 50, "umbral_critico": 20, "stock_minimo": 40,
+            "stock_objetivo": 200}],
+    consumos=[{"id_frente": "A", "id_insumo": "GASOIL",
+               "fecha": (HOY - timedelta(days=i)).strftime("%d/%m/%Y"), "cantidad": "10,0"}
+              for i in range(1, 15)])
+propio, errores = carga.procesar(libro(**base_ok))
+assert errores == [], errores
+fila = motor.autonomia(propio)[0]
+assert fila["dias_autonomia"] == 5 and fila["consumo_real_dia"] == 10, fila
+assert motor.montecarlo_agotamiento(propio, "A", "GASOIL", 50)["p50"] == 5
+assert "reales" in asistente.responder("informe", propio)["datos"]
+recorrer(propio, ["A"])
+# Consumos viejos: no se inventa autonomía
+viejo, _ = carga.procesar(libro(**base_ok), HOY + timedelta(days=60))
+assert motor.autonomia(viejo)[0]["dias_autonomia"] is None
+recorrer(viejo, ["A"])
+# Errores claros y nada se carga a medias
+for cambio, texto in (
+        ({"consumos": []}, "vacía"),
+        ({"consumos": base_ok["consumos"] + base_ok["consumos"][:1]}, "repetida"),
+        ({"stock": [{**base_ok["stock"][0], "cantidad_actual": -1}]}, "no es válido"),
+        ({"stock": [{**base_ok["stock"][0], "stock_minimo": 500}]}, "umbrales"),
+        ({"consumos": [{**base_ok["consumos"][0], "fecha": "01/01/2099"}]}, "futura")):
+    r, errores = carga.procesar(libro(**{**base_ok, **cambio}))
+    assert r is None and any(texto in e for e in errores), (texto, errores)
+assert carga.procesar(b"no es excel")[0] is None
+assert carga.procesar(b"x" * (carga.MAX_BYTES + 1))[0] is None
+assert carga.desde_subida("basura")[0] is None
+print("Datos propios: OK")

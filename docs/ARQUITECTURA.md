@@ -39,3 +39,10 @@ El repositorio `sosten` y su demo siguen intactos.
 
 La versión anterior a la fusión está en la rama `respaldo/pre-fusion`. Revertir el merge en
 GitHub o desplegar ese commit en Render la restaura. No hubo cambios en bases de datos.
+
+## Datos propios de operaciones
+
+`operaciones/carga.py` procesa un Excel (plantilla descargable) en memoria, sin guardarlo en el
+servidor. Valida columnas, números, fechas, unidades, umbrales y duplicados; ante un error no
+carga nada. El resultado queda en el navegador (`localStorage`), marcado `origen: real`, y nunca
+se mezcla con el escenario sintético. No incluye historial de viajes: esos paneles quedan vacíos.

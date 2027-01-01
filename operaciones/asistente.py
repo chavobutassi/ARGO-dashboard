@@ -33,7 +33,11 @@ def tema_de(pregunta: str):
     return next((tema for tema, claves in TEMAS if any(c in limpio for c in claves)), None)
 
 
-def _sintetico(d):
+def _sustento(d):
+    if d.get("origen") == "real":
+        return {"datos": "Tu archivo de operaciones (datos reales cargados)",
+                "fecha": f"{d['hoy']} · último consumo cargado {d['ultimo_consumo']}",
+                "confianza": "Según lo que cargaste; ARGO valida el formato, no la veracidad"}
     return {"datos": "Escenario de sostenimiento SOSTÉN (SINTÉTICO, ficticio)",
             "fecha": d["hoy"],
             "confianza": "Cálculo exacto sobre datos ficticios: no sirve para operar"}
@@ -100,4 +104,5 @@ def responder(pregunta: str, d: dict, sitrep=None) -> dict:
                   f"{len(t['alertas'])} alertas activas y {len(t['acciones'])} acciones sugeridas.",
                   "Rutas cerradas: " + (", ".join(cerradas) or "ninguna") + "."]
         lineas += [a["accion"] for a in t["acciones"][:3]]
-    return {"tema": tema, "lineas": lineas, **_sintetico(d)}
+    return {"tema": tema, "lineas": lineas or ["No hay datos para responder eso."],
+            **_sustento(d)}
