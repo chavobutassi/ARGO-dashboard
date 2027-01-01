@@ -179,3 +179,6 @@ obtenido,fuente,clave,indicador,valor,fecha_dato
 2027-01-01T18:11:43+00:00,Yahoo Finance / CBOT,ZS=F,precio_centavos_bushel,1268.75,1798744797
 2027-01-01T18:11:43+00:00,Yahoo Finance / CBOT,ZC=F,precio_centavos_bushel,441.75,1798744799
 2027-01-01T18:11:43+00:00,Yahoo Finance / CBOT,ZW=F,precio_centavos_bushel,547.75,1798744799
+2027-01-01T21:34:17+00:00,Yahoo Finance / CBOT,ZS=F,precio_centavos_bushel,1268.75,1798744797
+2027-01-01T21:34:17+00:00,Yahoo Finance / CBOT,ZC=F,precio_centavos_bushel,441.75,1798744799
+2027-01-01T21:34:17+00:00,Yahoo Finance / CBOT,ZW=F,precio_centavos_bushel,547.75,1798744799
