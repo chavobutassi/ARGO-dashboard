@@ -3,6 +3,10 @@
    en el diccionario queda en español. */
 (function () {
   var DICCIONARIOS = { en: {
+  "Sin datos cargados para esta tabla.": "No data loaded for this table.",
+  "No cargaste datos de flota: no se puede saber si alcanza.": "No fleet data loaded: cannot tell whether it is enough.",
+  "No cargaste datos de rutas.": "No route data loaded.",
+  "Sin datos de rutas.": "No route data.",
   "1. Descargá la plantilla. 2. Completala. 3. Subila. Se guarda en la base central: la ve cualquiera que entre con la clave. Las cargas anteriores se conservan.": "1. Download the template. 2. Fill it in. 3. Upload it. It is saved in the central database: anyone with the password sees it. Previous uploads are kept.",
   "La base central no responde: lo que ves puede no ser lo último cargado.": "The central database is not responding: this may not be the latest upload.",
   "No se cargó: la base central no responde. Probá de nuevo.": "Not loaded: the central database is not responding. Try again.",

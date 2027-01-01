@@ -85,6 +85,9 @@ class Ui:
         celda = {"padding": "5px 8px", "borderBottom": f"1px solid {self.c['borde']}",
                  "fontSize": "11px", "color": self.c["texto"], "textAlign": "left",
                  "verticalAlign": "top"}
+        if not filas:
+            return html.Div("Sin datos cargados para esta tabla.",
+                            style={"fontSize": "11px", "color": self.c["texto2"]})
         return html.Div(style={"overflowX": "auto"}, children=html.Table(
             style={"width": "100%", "borderCollapse": "collapse"}, children=[
                 html.Thead(html.Tr([html.Th(h, style={**celda, "color": self.c["texto2"]})

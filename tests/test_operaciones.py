@@ -207,3 +207,24 @@ from dashboard import ops as _ops
 guardado = {**viejo, "hoy": "2000-01-01"}
 assert _ops._datos(guardado)["hoy"] == datos.hoy_argentina().isoformat()
 print("Fecha vigente: OK")
+
+# ── Sin flota ni rutas no se afirma nada sobre ellas ────────
+assert "No cargaste datos de flota" in asistente.responder("flota", propio)["lineas"][0]
+assert asistente.responder("rutas", propio)["lineas"] == ["No cargaste datos de rutas."]
+assert "Sin datos de rutas." in asistente.responder("informe", propio)["lineas"]
+
+# ── Freno a los intentos de clave ───────────────────────────
+os.environ["ARGO_PASSWORD"] = "clave"
+app_g = Flask("y")
+app_g.route("/")(lambda: "ok")
+assert acceso.proteger(app_g)
+cg = app_g.test_client()
+cab = lambda c: {"Authorization": "Basic " + base64.b64encode(f"argo:{c}".encode()).decode()}
+for _ in range(15):
+    assert cg.get("/").status_code == 401  # sin clave no cuenta
+for _ in range(10):
+    assert cg.get("/", headers=cab("mala")).status_code == 401
+assert cg.get("/", headers=cab("clave")).status_code == 429
+assert cg.get("/", headers={**cab("clave"), "True-Client-IP": "9.9.9.9"}).status_code == 200
+del os.environ["ARGO_PASSWORD"]
+print("Revisión: OK")
