@@ -46,3 +46,9 @@ GitHub o desplegar ese commit en Render la restaura. No hubo cambios en bases de
 servidor. Valida columnas, números, fechas, unidades, umbrales y duplicados; ante un error no
 carga nada. El resultado queda en el navegador (`localStorage`), marcado `origen: real`, y nunca
 se mezcla con el escenario sintético. No incluye historial de viajes: esos paneles quedan vacíos.
+
+## Base central (Neon / PostgreSQL)
+
+Activa solo con `DATABASE_URL` y `ARGO_PASSWORD`. Tablas `argo_cargas` y `argo_auditoria`, de solo
+agregado (un disparador impide modificar o borrar). Vale la carga más reciente. Las tablas se crean
+solas en la primera conexión. Para desactivarla se quita `DATABASE_URL`; los datos quedan en Neon.

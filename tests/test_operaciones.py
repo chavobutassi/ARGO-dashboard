@@ -201,3 +201,9 @@ for pregunta, tema in (("What should I do now?", "acciones"), ("What runs out fi
                        ("What is the farm risk?", "agro"), ("Situation report", "informe")):
     assert asistente.tema_de(pregunta) == tema, (pregunta, asistente.tema_de(pregunta))
 print("Preguntas en inglés: OK")
+
+# ── Una carga vieja no pasa por actual ──────────────────────
+from dashboard import ops as _ops
+guardado = {**viejo, "hoy": "2000-01-01"}
+assert _ops._datos(guardado)["hoy"] == datos.hoy_argentina().isoformat()
+print("Fecha vigente: OK")

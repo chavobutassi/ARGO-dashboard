@@ -8,8 +8,9 @@ tarjeta. No se mezclan con los datos agro reales.
 import plotly.graph_objects as go
 import dash
 from dash import Input, Output, State, dcc, html, no_update
+from flask import request
 
-from operaciones import asistente, carga, datos, motor
+from operaciones import asistente, base, carga, datos, motor
 
 MODULOS = [
     ("resumen", "Resumen ejecutivo"),
@@ -29,7 +30,22 @@ _OPERACIONES = ("logistica", "flota", "prediccion", "simulacion")
 
 def _datos(propios):
     """Los datos cargados por el usuario o, si no hay, el escenario sintético."""
-    return propios or datos.cargar()
+    if not propios:
+        return datos.cargar()
+    # «Hoy» es siempre el día actual, no el de la carga: lo viejo no pasa por vigente
+    return {**propios, "hoy": datos.hoy_argentina().isoformat()}
+
+
+def _usuario():
+    a = request.authorization
+    return (a.username if a else None) or "desconocido"
+
+
+def _texto_privacidad():
+    if base.activa():
+        return ("Se guarda en la base central: la ve cualquiera que entre con la clave. "
+                "Las cargas anteriores se conservan.")
+    return "Se guarda solo en este navegador; el servidor la procesa y no la conserva."
 _COLOR_SEMAFORO = {"Crítico": "CRITICO", "Bajo": "ALTO", "Atención": "MEDIO", "Normal": "BAJO"}
 
 
@@ -95,8 +111,8 @@ def modulos(ui: Ui):
             options=[{"label": f["frente"], "value": f["id_frente"]} for f in frentes],
             style={"fontSize": "13px"})], sintetico=False)),
         bloque(("logistica", "datos"), ui.tarjeta("Usar mis datos", [
-            html.Div("1. Descargá la plantilla. 2. Completala. 3. Subila. Se guarda solo en "
-                     "este navegador; el servidor la procesa y no la conserva.", style=ui.gris),
+            html.Div("1. Descargá la plantilla. 2. Completala. 3. Subila. "
+                     + _texto_privacidad(), style=ui.gris),
             html.Div(style={"display": "flex", "gap": "8px", "flexWrap": "wrap",
                             "marginTop": "8px"}, children=[
                 html.Button("Descargar plantilla", id="ops-plantilla-boton", style=boton),
@@ -107,6 +123,8 @@ def modulos(ui: Ui):
             ]),
             html.Div(id="ops-carga-estado", style={"marginTop": "8px"}),
             dcc.Download(id="ops-plantilla"),
+            html.Div(id="ops-base-estado"),
+            dcc.Interval(id="ops-inicio", interval=500, max_intervals=1),
             dcc.Store(id="ops-datos", storage_type="local"),
         ], sintetico=False)),
         bloque(("logistica",), html.Div(id="ops-autonomia")),
@@ -162,6 +180,18 @@ def registrar(app, ui: Ui):
     def bajar_plantilla(_n):
         return dcc.send_bytes(carga.plantilla(), "argo_operaciones.xlsx")
 
+    @app.callback(Output("ops-datos", "data", allow_duplicate=True),
+                  Output("ops-base-estado", "children"), Input("ops-inicio", "n_intervals"),
+                  prevent_initial_call=True)
+    def leer_base(_n):
+        if not base.activa():
+            return no_update, None
+        d, respondio = base.ultima()
+        if not respondio:
+            return no_update, html.Div("La base central no responde: lo que ves puede no ser "
+                                       "lo último cargado.", style={**ui.gris, "color": ui.c["CRITICO"]})
+        return (d or no_update), None
+
     @app.callback(Output("ops-datos", "data"), Output("ops-carga-estado", "children"),
                   Input("ops-archivo", "contents"), Input("ops-borrar", "n_clicks"),
                   prevent_initial_call=True)
@@ -171,11 +201,16 @@ def registrar(app, ui: Ui):
         if not contents:
             return no_update, no_update
         d, errores = carga.desde_subida(contents)
+        if errores and base.activa():
+            base.rechazo(_usuario(), errores)
         if errores:
             return no_update, [html.Div("No se cargó. Corregí esto:", style={
                 **ui.texto, "color": ui.c["CRITICO"]}),
                 *[html.Div(e, style=ui.gris) for e in errores[:8]],
                 html.Div(f"…y {len(errores) - 8} más.", style=ui.gris) if len(errores) > 8 else None]
+        if base.activa() and not base.guardar(d, _usuario()):
+            return no_update, html.Div("No se cargó: la base central no responde. Probá de nuevo.",
+                                       style={**ui.texto, "color": ui.c["CRITICO"]})
         return d, html.Div(f"Cargado: {len(d['frentes'])} frentes, {len(d['v_autonomia'])} "
                            f"insumos, {len(d['v_consumo_diario'])} días de consumo.",
                            style={**ui.texto, "color": ui.c["BAJO"]})
