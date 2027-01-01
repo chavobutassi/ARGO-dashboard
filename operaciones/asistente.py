@@ -73,6 +73,8 @@ def responder(pregunta: str, d: dict, sitrep=None) -> dict:
         lineas = [f"{r['frente']}: {r['insumo']} cubre {r['dias_autonomia']:.1f} días "
                   f"({r['semaforo']})" for r in t["autonomia"]
                   if r["dias_autonomia"] is not None][:5]
+    elif tema == "flota" and not t["flota"]:
+        lineas = ["No cargaste datos de flota: no se puede saber si alcanza."]
     elif tema == "flota":
         cortas = [b for b in t["balance"] if b["cobertura_pct"] is not None
                   and b["cobertura_pct"] < 100]
@@ -80,6 +82,8 @@ def responder(pregunta: str, d: dict, sitrep=None) -> dict:
                   f"{b['insumo'].lower()}" for b in cortas] or ["La flota alcanza a reponer."]
         fuera = sum(e["estado"] != "Operativo" for e in t["flota"])
         lineas.append(f"{fuera} equipos no están operativos.")
+    elif tema == "rutas" and not t["rutas"]:
+        lineas = ["No cargaste datos de rutas."]
     elif tema == "rutas":
         lineas = [f"{r['nombre']}: {r['condicion']} (riesgo {r['riesgo_efectivo']} de 5)"
                   for r in t["rutas"]]
@@ -102,7 +106,8 @@ def responder(pregunta: str, d: dict, sitrep=None) -> dict:
         lineas = [f"Primer quiebre: {peor['insumo']} en {peor['frente']} "
                   f"({peor['dias_autonomia']:.1f} días)." if peor else "Sin quiebres previstos.",
                   f"{len(t['alertas'])} alertas activas y {len(t['acciones'])} acciones sugeridas.",
-                  "Rutas cerradas: " + (", ".join(cerradas) or "ninguna") + "."]
+                  "Rutas cerradas: " + (", ".join(cerradas) or "ninguna") + "." if t["rutas"]
+                  else "Sin datos de rutas."]
         lineas += [a["accion"] for a in t["acciones"][:3]]
     return {"tema": tema, "lineas": lineas or ["No hay datos para responder eso."],
             **_sustento(d)}
