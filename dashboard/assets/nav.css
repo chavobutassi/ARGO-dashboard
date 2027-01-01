@@ -27,3 +27,8 @@ body[data-modulo="asistente"] .mod:not(.mod-asistente) {
   .Argo-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
   body[data-modulo] .Argo-kpi-row.mod { min-width: 0; }
 }
+
+#argo-idioma { -webkit-appearance: none; appearance: none; text-align: center; position: fixed; right: 12px; bottom: 12px; z-index: 1000; background: #13233d;
+  color: #fff; border: 1px solid #3b5278; border-radius: 18px; padding: 8px 12px; font-size: 13px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+body { padding-bottom: 48px; }
