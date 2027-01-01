@@ -131,7 +131,7 @@ def _fija(estado, detalle):
 
 # (nombre, tipo, frecuencia de la fuente, comprobación)
 FUENTES = [
-    ("Clima — Open-Meteo", "API pública", "cada hora", _clima),
+    ("Clima — Open-Meteo", "API pública", "cada 20 min (puede atrasarse)", _clima),
     ("Granos Chicago — Yahoo Finance", "API pública", "diaria", _cbot),
     ("Dólar oficial — dolarapi.com", "API pública", "diaria", _dolar),
     ("Gasoil — datos.gob.ar", "API oficial", "mensual", _gasoil),
