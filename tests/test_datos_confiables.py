@@ -248,3 +248,25 @@ logistica = [r for r in con[0]["riesgos"] if "logistica" in r["nombre"].lower()]
 assert logistica and logistica[0]["nivel"] != "SIN DATOS", con[0]["riesgos"]
 assert "camiones_disponibles" not in analizar(-1, None)[0]["lecturas"]
 print("Logística y hora: OK")
+
+# ── Comparador de cultivos ──────────────────────────────────
+from data.comparador import comparar, proxima_siembra
+
+vals = {"soja": (30, 300, 300, 200, 20, 2), "maiz": (80, 180, 500, 200, 20, 2),
+        "trigo": (None, 200, 250, None, None, None)}
+rank, faltan = comparar(vals)
+assert faltan == ["trigo"] and [r["cultivo"] for r in rank] == ["maiz", "soja"], rank
+assert rank[0]["margen_ha"] == calcular(80, 180, 500, 200, 20, 2)["margen_ha"]
+bajo, _ = comparar(vals, var_precio_pct=-20)
+assert bajo[0]["margen_ha"] == calcular(80, 144, 500, 200, 20, 2)["margen_ha"]
+assert comparar(vals, var_rinde_pct=-10)[0][0]["margen_ha"] < rank[0]["margen_ha"]
+assert proxima_siembra("soja", 1) == "se siembra ahora"
+assert proxima_siembra("trigo", 1) == "se siembra desde mayo"
+
+comp = getattr(dapp.mostrar_comparador, "__wrapped__", dapp.mostrar_comparador)
+args = []
+for c in dapp._CULTIVOS_MARGEN:
+    args += list(vals.get(c, (None,) * 6))
+assert "Maíz deja el mayor margen" in str(comp(*args, 0, 0))
+assert "al menos dos" in str(comp(*([None] * 24), 0, 0))
+print("Comparador: OK")
