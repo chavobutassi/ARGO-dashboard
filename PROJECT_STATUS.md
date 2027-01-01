@@ -13,7 +13,7 @@ Actualizado: 2027-01-01. **No está terminado** según los criterios de finaliza
 | V Motor analítico | Completa sobre datos sintéticos | Autonomía, Monte Carlo, escenarios, sensibilidad, tendencia |
 | VI Asistente | Parcial | Consultas por reglas; sin modelo de IA |
 | VII Actualización automática | Parcial | Solo clima y granos (cada 20 min, puede atrasarse) |
-| VIII Experiencia de usuario | Parcial | Responsive. Faltan inglés e italiano |
+| VIII Experiencia de usuario | Parcial | Responsive, español e inglés (`dashboard/assets/i18n.js`). Falta italiano |
 | IX Pruebas | Parcial | Unitarias, integración y pantalla. Falta carga sostenida |
 | X Despliegue | Parcial | Render, CI y rama de respaldo. Faltan monitoreo y backups de base |
 
@@ -29,12 +29,13 @@ Actualizado: 2027-01-01. **No está terminado** según los criterios de finaliza
 ## Errores abiertos
 
 - GitHub saltea ejecuciones programadas del recolector.
+- La traducción cubre los textos revisados en pantalla; mensajes poco frecuentes (errores de carga, avisos) pueden verse en español.
 - FAOSTAT responde 404: se muestra tabla de referencia.
 
 ## Último despliegue
 
-Fusión de módulos y carga de datos propios desde Excel.
+Fusión de módulos, carga de datos propios desde Excel e inglés.
 
 ## Próxima tarea
 
-Traducción a inglés de los módulos.
+Registro de ejecuciones y alertas de fallo de la recolección (no requiere decisiones). Luego, base central (requiere decisión).

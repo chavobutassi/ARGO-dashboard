@@ -193,3 +193,11 @@ assert carga.procesar(b"no es excel")[0] is None
 assert carga.procesar(b"x" * (carga.MAX_BYTES + 1))[0] is None
 assert carga.desde_subida("basura")[0] is None
 print("Datos propios: OK")
+
+# ── Preguntas en inglés ─────────────────────────────────────
+for pregunta, tema in (("What should I do now?", "acciones"), ("What runs out first?", "quiebre"),
+                       ("Is the fleet enough?", "flota"), ("How are the roads?", "rutas"),
+                       ("Compare consumption with last week", "consumo"),
+                       ("What is the farm risk?", "agro"), ("Situation report", "informe")):
+    assert asistente.tema_de(pregunta) == tema, (pregunta, asistente.tema_de(pregunta))
+print("Preguntas en inglés: OK")

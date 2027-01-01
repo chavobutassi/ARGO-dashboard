@@ -9,14 +9,14 @@ import unicodedata
 from operaciones import motor
 
 TEMAS = [
-    ("acciones", ("que hago", "accion", "recomend", "priorid", "decid", "urgente")),
-    ("quiebre", ("quiebre", "queda sin", "agota", "stock", "autonomia", "cobertura", "dias")),
-    ("flota", ("flota", "camion", "cisterna", "equipo", "reposicion")),
-    ("rutas", ("ruta", "camino", "viento", "lluvia", "clima")),
-    ("consumo", ("consumo", "desvi", "anomal", "tendencia", "compar", "periodo")),
-    ("agro", ("riesgo", "agro", "campo", "score", "cultivo", "venta")),
-    ("alertas", ("alerta",)),
-    ("informe", ("informe", "resum", "situacion", "estado", "reporte")),
+    ("acciones", ("que hago", "accion", "recomend", "priorid", "decid", "urgente", "should i do", "action", "what now")),
+    ("quiebre", ("quiebre", "queda sin", "agota", "stock", "autonomia", "cobertura", "dias", "run out", "runs out", "days of", "stock-out")),
+    ("flota", ("flota", "camion", "cisterna", "equipo", "reposicion", "fleet", "truck")),
+    ("rutas", ("ruta", "camino", "viento", "lluvia", "clima", "road", "route", "wind", "rain", "weather")),
+    ("consumo", ("consumo", "desvi", "anomal", "tendencia", "compar", "periodo", "consumption", "trend")),
+    ("agro", ("riesgo", "agro", "campo", "score", "cultivo", "venta", "risk", "farm", "crop", "sale")),
+    ("alertas", ("alerta", "alert")),
+    ("informe", ("informe", "resum", "situacion", "estado", "reporte", "report", "summary", "situation", "status")),
 ]
 EJEMPLOS = ["¿Qué hago ahora?", "¿Qué se queda sin stock primero?", "¿Alcanza la flota?",
             "¿Cómo están las rutas?", "Comparar consumo con la semana anterior",
