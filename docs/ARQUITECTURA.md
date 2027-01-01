@@ -1,0 +1,41 @@
+# ARGO + SOSTÉN: arquitectura
+
+Una sola aplicación Dash (gunicorn en Render). No hay segunda app ni segundo backend.
+
+| Capa | Archivos | Rol |
+|---|---|---|
+| Interfaz agro | `dashboard/app.py` | Riesgo, venta, margen, comparador, peso |
+| Módulos integrados | `dashboard/ops.py`, `assets/nav.js`, `assets/nav.css` | Navegación y 11 módulos |
+| Motor agro | `core/`, `data/` | Scoring, Monte Carlo, conectores reales |
+| Motor de sostenimiento | `operaciones/motor.py` | Vistas SQL y simulador de SOSTÉN en Python |
+| Datos de sostenimiento | `operaciones/datos.py`, `escenario.json` | Escenario **sintético**, con validación |
+| Asistente | `operaciones/asistente.py` | Reglas, solo lectura, sin modelo de IA |
+| Acceso opcional | `dashboard/acceso.py` | Clave con `ARGO_PASSWORD` |
+
+## Inventario de SOSTÉN
+
+| Componente | Decisión |
+|---|---|
+| Vistas SQL (`02_logica.sql`) | Trasladadas a Python; mismos resultados (`tests/test_operaciones.py`) |
+| Simulador (JavaScript) | Trasladado a Python |
+| Snapshot del escenario | Copiado como fuente de datos sintética |
+| Triggers (descuento de stock, alertas) | **No trasladados**: requieren base con escritura |
+| API FastAPI y carga de partes | **No trasladadas**: requieren base y usuarios |
+| Supabase de SOSTÉN | Sin cambios; ARGO no la usa |
+| Calibración con Adjunto IV | Queda en el repositorio `sosten` |
+
+El repositorio `sosten` y su demo siguen intactos.
+
+## Fórmulas
+
+- Autonomía = stock / (consumo de los últimos 7 días cerrados / días operados).
+- Semáforo: Crítico (≤ umbral crítico o < 1 día), Bajo (≤ mínimo o < 2), Atención (≤ 50 % del objetivo o < 3).
+- Cobertura de flota = Σ capacidad × viajes por día (operativos) / consumo diario.
+- Índice de sostenimiento = promedio de min(stock / objetivo, 1).
+- Riesgo de ruta = base + viento (≥50: 1, ≥70: 2) + lluvia (≥3 mm: 1; ≥10 mm en ripio o tierra: 2), máximo 5.
+- Agotamiento: 2.000 remuestreos del consumo diario observado, sin reposición; mínimo 7 días de datos.
+
+## Volver atrás
+
+La versión anterior a la fusión está en la rama `respaldo/pre-fusion`. Revertir el merge en
+GitHub o desplegar ese commit en Render la restaura. No hubo cambios en bases de datos.

@@ -1,0 +1,29 @@
+/* Módulos: solo se ven los bloques del módulo activo (ver nav.js). */
+body[data-modulo="resumen"] .mod:not(.mod-resumen),
+body[data-modulo="agro"] .mod:not(.mod-agro),
+body[data-modulo="riesgo"] .mod:not(.mod-riesgo),
+body[data-modulo="logistica"] .mod:not(.mod-logistica),
+body[data-modulo="flota"] .mod:not(.mod-flota),
+body[data-modulo="ambiente"] .mod:not(.mod-ambiente),
+body[data-modulo="prediccion"] .mod:not(.mod-prediccion),
+body[data-modulo="simulacion"] .mod:not(.mod-simulacion),
+body[data-modulo="decision"] .mod:not(.mod-decision),
+body[data-modulo="datos"] .mod:not(.mod-datos),
+body[data-modulo="asistente"] .mod:not(.mod-asistente) {
+  display: none !important;
+}
+
+.argo-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 12px; }
+.argo-nav-link { padding: 8px 12px; border-radius: 8px; color: #C8CAD0; text-decoration: none; font-size: 13px; white-space: nowrap; }
+.argo-nav-link:hover { background: rgba(55,138,221,0.12); color: #F4F2EC; }
+.argo-nav-link.activo { background: rgba(55,138,221,0.22); color: #F4F2EC; font-weight: 600; }
+.argo-shell { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; align-items: start; }
+.argo-contenido { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 1100px; }
+@media (max-width: 900px) {
+  .argo-shell { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .argo-nav { flex-direction: row; overflow-x: auto; top: 0; z-index: 20; background: #08111E; padding: 6px 0; }
+}
+@media (min-width: 901px) {
+  .Argo-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  body[data-modulo] .Argo-kpi-row.mod { min-width: 0; }
+}
