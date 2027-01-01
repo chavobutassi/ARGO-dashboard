@@ -59,6 +59,7 @@ def cargar(hoy: date | None = None) -> dict:
     d = copy.deepcopy(snap)
     for c in d["v_consumo_diario"]:
         c["fecha"] = (date.fromisoformat(c["fecha"]) + salto).isoformat()
+    d["origen"] = ORIGEN
     d["hoy"] = hoy.isoformat()
     d["escenario_generado"] = base.isoformat()
     d["errores"] = validar(snap)
