@@ -58,6 +58,7 @@ except ImportError as e:
         f"y verificá que exista  core/engine.py  y  core/risk_scorer.py\n"
     ) from e
 
+from dashboard import acceso, ops
 from data.calidad import evaluar_fuentes
 from data.margen import calcular as calcular_margen
 from data.comparador import comparar as comparar_cultivos, proxima_siembra
@@ -1217,6 +1218,12 @@ app.layout = html.Div(
         ]),  # fin padding div
     ],
 )  # fin app.layout
+
+# ── Módulos integrados (agro + sostenimiento) ─────────────────
+_ui = ops.Ui(COLORES, _card, _lbl)
+ops.integrar(app.layout, _ui)
+ops.registrar(app, _ui)
+acceso.proteger(server)
 
 
 # ════════════════════════════════════════════════════════════
