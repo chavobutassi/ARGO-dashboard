@@ -182,3 +182,48 @@ obtenido,fuente,clave,indicador,valor,fecha_dato
 2027-01-01T21:34:17+00:00,Yahoo Finance / CBOT,ZS=F,precio_centavos_bushel,1268.75,1798744797
 2027-01-01T21:34:17+00:00,Yahoo Finance / CBOT,ZC=F,precio_centavos_bushel,441.75,1798744799
 2027-01-01T21:34:17+00:00,Yahoo Finance / CBOT,ZW=F,precio_centavos_bushel,547.75,1798744799
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.00,-61.00",temperature_2m,26.8,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.00,-61.00",precipitation,0.0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.00,-61.00",wind_speed_10m,12.8,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.00,-61.00",weather_code,0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.00,-61.00",relative_humidity_2m,48,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.00,-61.00",soil_moisture_0_to_1cm,0.232,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.50,-63.50",temperature_2m,28.0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.50,-63.50",precipitation,0.0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.50,-63.50",wind_speed_10m,20.2,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.50,-63.50",weather_code,2,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.50,-63.50",relative_humidity_2m,40,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-33.50,-63.50",soil_moisture_0_to_1cm,0.118,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-31.50,-61.50",temperature_2m,25.6,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-31.50,-61.50",precipitation,0.0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-31.50,-61.50",wind_speed_10m,12.3,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-31.50,-61.50",weather_code,3,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-31.50,-61.50",relative_humidity_2m,58,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-31.50,-61.50",soil_moisture_0_to_1cm,0.353,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-32.00,-58.50",temperature_2m,25.9,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-32.00,-58.50",precipitation,0.0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-32.00,-58.50",wind_speed_10m,13.1,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-32.00,-58.50",weather_code,0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-32.00,-58.50",relative_humidity_2m,55,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-32.00,-58.50",soil_moisture_0_to_1cm,0.367,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-35.00,-60.00",temperature_2m,27.2,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-35.00,-60.00",precipitation,0.0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-35.00,-60.00",wind_speed_10m,6.4,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-35.00,-60.00",weather_code,3,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-35.00,-60.00",relative_humidity_2m,41,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-35.00,-60.00",soil_moisture_0_to_1cm,0.224,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-36.50,-64.50",temperature_2m,28.2,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-36.50,-64.50",precipitation,0.0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-36.50,-64.50",wind_speed_10m,20.5,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-36.50,-64.50",weather_code,3,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-36.50,-64.50",relative_humidity_2m,37,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-36.50,-64.50",soil_moisture_0_to_1cm,0.229,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-27.00,-61.00",temperature_2m,28.2,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-27.00,-61.00",precipitation,0.0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-27.00,-61.00",wind_speed_10m,10.6,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-27.00,-61.00",weather_code,0,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-27.00,-61.00",relative_humidity_2m,54,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Open-Meteo (CC-BY 4.0),"-27.00,-61.00",soil_moisture_0_to_1cm,0.243,2027-01-01T18:30
+2027-01-01T21:38:57+00:00,Yahoo Finance / CBOT,ZS=F,precio_centavos_bushel,1268.75,1798744797
+2027-01-01T21:38:57+00:00,Yahoo Finance / CBOT,ZC=F,precio_centavos_bushel,441.75,1798744799
+2027-01-01T21:38:57+00:00,Yahoo Finance / CBOT,ZW=F,precio_centavos_bushel,547.75,1798744799
