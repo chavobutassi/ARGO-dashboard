@@ -60,6 +60,7 @@ except ImportError as e:
 
 from data.calidad import evaluar_fuentes
 from data.margen import calcular as calcular_margen
+from data.comparador import comparar as comparar_cultivos, proxima_siembra
 from data.peso import CONFIGURACIONES, controlar as controlar_peso
 from data.calendario import (CALENDARIO, FUENTE, MESES, URL as URL_CALENDARIO,
                              estado_cosecha, etapa, mes_actual)
@@ -326,6 +327,9 @@ _CAMPOS_MARGEN = [
 ]
 
 
+_NOMBRES_CULTIVO = {"soja": "Soja", "maiz": "Maíz", "trigo": "Trigo", "girasol": "Girasol"}
+
+
 def _panel_margen() -> html.Div:
     """Un juego de campos por cultivo, para no mezclar costos entre cultivos."""
     def _campo(cultivo, clave, etiqueta, unidad, ayuda):
@@ -358,6 +362,48 @@ def _panel_margen() -> html.Div:
                  style={"fontSize": "10px", "color": COLORES["texto2"],
                         "marginBottom": "10px"}),
         *bloques,
+    ])
+
+
+def _panel_comparador() -> html.Div:
+    """Los cuatro cultivos lado a lado, con los números del margen por hectárea."""
+    def _escenario(id_, titulo):
+        return html.Div(children=[
+            html.Div(titulo, style={"fontSize": "10px", "color": COLORES["texto2"],
+                                    "marginBottom": "4px"}),
+            dcc.RadioItems(
+                id=id_, value=0, inline=True,
+                options=[{"label": t, "value": v} for t, v in
+                         (("-20 %", -20), ("-10 %", -10), ("Hoy", 0), ("+10 %", 10))],
+                labelStyle={"fontSize": "12px", "color": COLORES["texto"],
+                            "marginRight": "12px", "whiteSpace": "nowrap"},
+                inputStyle={"marginRight": "4px"},
+            ),
+        ])
+
+    return html.Div(id="sec-comparador", style=_card(), children=[
+        _lbl("¿Qué me conviene sembrar?"),
+        html.Div("Compara los cultivos que completaste en el margen por hectárea. "
+                 "Probá qué pasa si cambia el precio o el rinde.",
+                 style={"fontSize": "10px", "color": COLORES["texto2"],
+                        "marginBottom": "10px"}),
+        html.Div(style={"display": "flex", "gap": "16px", "flexWrap": "wrap",
+                        "marginBottom": "10px"}, children=[
+            _escenario("comp-precio", "Precio"),
+            _escenario("comp-rinde", "Rinde"),
+        ]),
+        html.Div(id="comp-resultado"),
+        # Elegir el cultivo a completar sin volver al encabezado
+        html.Div(style={"display": "flex", "gap": "6px", "flexWrap": "wrap",
+                        "alignItems": "center", "marginTop": "10px"}, children=[
+            html.Span("Cargar datos:", style={"fontSize": "11px", "color": COLORES["texto2"]}),
+            *[html.A(_NOMBRES_CULTIVO[c], id=f"comp-cargar-{c}", href="#sec-margen",
+                     n_clicks=0, style={
+                         "fontSize": "12px", "textDecoration": "none",
+                         "color": COLORES["texto"], "borderRadius": "16px",
+                         "border": f"1px solid {COLORES['borde']}", "padding": "6px 12px"})
+              for c in _CULTIVOS_MARGEN],
+        ]),
     ])
 
 
@@ -996,6 +1042,9 @@ app.layout = html.Div(
 
                     # ── MARGEN POR HECTÁREA ──────────────────
                     _panel_margen(),
+
+                    # ── COMPARADOR DE CULTIVOS ───────────────
+                    _panel_comparador(),
 
                     # ── PESO DEL CAMIÓN ──────────────────────
                     _panel_peso(),
@@ -2980,6 +3029,75 @@ for _c in _CULTIVOS_MARGEN:
 
 
 @app.callback(
+    Output("comp-resultado", "children"),
+    [Input(f"margen-{c}-{campo[0]}", "value")
+     for c in _CULTIVOS_MARGEN for campo in _CAMPOS_MARGEN],
+    Input("comp-precio", "value"), Input("comp-rinde", "value"),
+)
+def mostrar_comparador(*args):
+    *valores, var_precio, var_rinde = args
+    n = len(_CAMPOS_MARGEN)
+    por_cultivo = {c: valores[i * n:(i + 1) * n] for i, c in enumerate(_CULTIVOS_MARGEN)}
+    ranking, faltan = comparar_cultivos(por_cultivo, var_precio or 0, var_rinde or 0)
+    gris = {"fontSize": "11px", "color": COLORES["texto2"]}
+    if not ranking:
+        return html.Div("Completá rinde, precio y costos directos de al menos dos cultivos.",
+                        style=gris)
+
+    mes = mes_actual()
+    filas = []
+    for puesto, r in enumerate(ranking, 1):
+        color = COLORES["BAJO"] if r["margen_ha"] > 0 else COLORES["CRITICO"]
+        rinde = r["rinde_indiferencia_qq"]
+        detalle = (f"Retorno {r['retorno_pct']} % · " if r["retorno_pct"] is not None else "")
+        detalle += f"precio mín. USD {r['precio_indiferencia']:,.0f}/tn · rinde mín. "
+        detalle += "no se alcanza" if rinde is None else f"{rinde} qq/ha"
+        if r["no_incluido"]:
+            detalle += f" · sin {', '.join(r['no_incluido'])}"
+        filas.append(html.Div(style={
+            "backgroundColor": COLORES["fondo"], "borderRadius": "8px",
+            "padding": "8px 10px", "marginBottom": "6px"}, children=[
+            html.Div(style={"display": "flex", "justifyContent": "space-between",
+                            "gap": "8px"}, children=[
+                html.Span(f"{puesto}. {_NOMBRES_CULTIVO[r['cultivo']]}", style={
+                    "fontSize": "13px", "fontWeight": "700", "color": COLORES["texto"]}),
+                html.Span(f"USD {r['margen_ha']:,.0f}/ha", style={
+                    "fontSize": "15px", "fontWeight": "700", "color": color}),
+            ]),
+            html.Div(detalle, style=gris),
+            html.Div(proxima_siembra(r["cultivo"], mes).capitalize(), style=gris),
+        ]))
+
+    if len(ranking) < 2:
+        resumen = "Completá otro cultivo para comparar."
+    elif ranking[0]["margen_ha"] <= 0:
+        resumen = "Con estos números, ningún cultivo deja margen."
+    elif ranking[0]["margen_ha"] == ranking[1]["margen_ha"]:
+        resumen = "Los dos primeros quedan empatados."
+    else:
+        dif = ranking[0]["margen_ha"] - ranking[1]["margen_ha"]
+        resumen = (f"{_NOMBRES_CULTIVO[ranking[0]['cultivo']]} deja el mayor margen: "
+                   f"USD {dif:,.0f}/ha más que {_NOMBRES_CULTIVO[ranking[1]['cultivo']]}.")
+
+    notas = "Por campaña, antes de impuestos y gastos financieros. " \
+            "No considera rotación, suelo ni agua."
+    if faltan:
+        notas = f"Sin datos: {', '.join(_NOMBRES_CULTIVO[c] for c in faltan)}. " + notas
+    return [html.Div(resumen, style={"fontSize": "13px", "color": COLORES["texto"],
+                                     "marginBottom": "8px"}),
+            *filas, html.Div(notas, style={**gris, "fontSize": "10px"})]
+
+
+@app.callback(
+    Output("cultivo-selector", "value"),
+    [Input(f"comp-cargar-{c}", "n_clicks") for c in _CULTIVOS_MARGEN],
+    prevent_initial_call=True,
+)
+def elegir_cultivo_desde_comparador(*_clicks):
+    return dash.ctx.triggered_id.replace("comp-cargar-", "")
+
+
+@app.callback(
     Output("peso-resultado", "children"),
     Input("peso-config", "value"), Input("peso-tara", "value"),
     Input("peso-carga", "value"),
@@ -3027,6 +3145,7 @@ def mostrar_atajos(cultivo):
             _boton("Venta", "zona-agro-wrapper"),
             _boton("Logística", "sec-logistica"),
             _boton("Margen", "sec-margen"),
+            _boton("Comparar cultivos", "sec-comparador"),
             _boton("Peso camión", "sec-peso"),
         ]),
     ]
