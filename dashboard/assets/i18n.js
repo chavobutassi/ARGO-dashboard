@@ -147,6 +147,7 @@
  "Estrategia cultivo": "Crop strategy",
  "Etapas de fractura por día (solo sets)": "Frac stages per day (frac sets only)",
  "Factores evaluados": "Factors assessed",
+ "de # puntos evaluados": "of # assessed points",
  "Fecha: #/#/# #:#": "Date: #/#/# #:#",
  "Sector: AGRO": "Sector: AGRICULTURE",
  "Fecha: #-#-#": "Date: #-#-#",
