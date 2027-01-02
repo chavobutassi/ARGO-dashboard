@@ -30,7 +30,6 @@ Actualizado: 2027-01-01. **No está terminado** según los criterios de finaliza
 
 - GitHub saltea ejecuciones programadas del recolector.
 - La traducción cubre los textos revisados en pantalla; mensajes poco frecuentes (errores de carga, avisos) pueden verse en español.
-- El simulador usa rótulos de fractura (etapas, camiones areneros) aunque los datos cargados sean de otra actividad.
 - FAOSTAT responde 404: se muestra tabla de referencia.
 
 ## Corregido en la rama `fix/fallas`

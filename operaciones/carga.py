@@ -22,7 +22,7 @@ HOJAS = {
     "frentes": (("id_frente", "nombre"), ("tipo",)),
     "stock": (("id_frente", "id_insumo", "insumo", "unidad", "cantidad_actual",
                "umbral_critico", "stock_minimo", "stock_objetivo"), ("consumo_plan_dia",)),
-    "consumos": (("id_frente", "id_insumo", "fecha", "cantidad"), ("etapas",)),
+    "consumos": (("id_frente", "id_insumo", "fecha", "cantidad"), ("hectareas",)),
     "flota": (("id_equipo", "id_frente", "tipo", "estado"),
               ("id_insumo", "capacidad", "viajes_dia_max")),
     "rutas": (("id_ruta", "destino", "nombre", "distancia_km", "superficie", "tiempo_min",
@@ -30,7 +30,7 @@ HOJAS = {
 }
 HOJAS_OBLIGATORIAS = ("frentes", "stock", "consumos")
 _NUMERICAS = {"cantidad_actual", "umbral_critico", "stock_minimo", "stock_objetivo",
-              "consumo_plan_dia", "cantidad", "etapas", "capacidad", "viajes_dia_max",
+              "consumo_plan_dia", "cantidad", "hectareas", "capacidad", "viajes_dia_max",
               "distancia_km", "tiempo_min", "riesgo_base", "viento_kmh", "lluvia_mm"}
 _ESTADOS_FLOTA = ("Operativo", "Mantenimiento preventivo", "Mantenimiento correctivo",
                   "Fuera de servicio")
@@ -47,7 +47,9 @@ def plantilla() -> bytes:
         "Una fila por dato. No cambies los nombres de las hojas ni de las columnas.",
         "fecha: día del consumo (dd/mm/aaaa). Cargá al menos 14 días para la predicción.",
         "stock: umbral_critico <= stock_minimo <= stock_objetivo.",
-        "id_insumo de arena, agua, gasoil y químicos: ARENA, AGUA, GASOIL, QUIM (para el simulador).",
+        "frentes: tus campos y depósitos.",
+        "id_insumo: GASOIL, SEMILLA, FERT (fertilizante), AGRO (agroquímicos). Gasoil en litros.",
+        "hectareas (opcional): hectáreas trabajadas ese día; la usa el simulador.",
         f"Estado de flota: {', '.join(_ESTADOS_FLOTA)}.",
         f"Estado de ruta: {', '.join(_ESTADOS_RUTA)}. es_principal: si / no. riesgo_base: 1 a 5.",
         "superficie: Asfalto, Ripio, Tierra o Mixta.",
@@ -162,12 +164,12 @@ def procesar(contenido: bytes, hoy: date | None = None):
     stock = _unicas(t["stock"], ("id_frente", "id_insumo"), "stock", errores)
     _unicas(t["flota"], ("id_equipo",), "flota", errores)
     _unicas(t["rutas"], ("id_ruta",), "rutas", errores)
-    _unicas(t["consumos"], ("id_frente", "id_insumo", "fecha", "cantidad", "etapas"),
+    _unicas(t["consumos"], ("id_frente", "id_insumo", "fecha", "cantidad", "hectareas"),
             "consumos", errores)
     unidades = {}
     for r in t["stock"]:
         if r["id_frente"] not in frentes:
-            errores.append(f"stock, fila {r['_fila']}: el frente {r['id_frente']} no existe.")
+            errores.append(f"stock, fila {r['_fila']}: el campo {r['id_frente']} no existe.")
         if not r["umbral_critico"] <= r["stock_minimo"] <= r["stock_objetivo"] \
                 or r["stock_objetivo"] <= 0 or r["stock_minimo"] <= 0:
             errores.append(f"stock, fila {r['_fila']}: umbrales desordenados o en cero.")
@@ -182,12 +184,12 @@ def procesar(contenido: bytes, hoy: date | None = None):
         if r["estado"] not in _ESTADOS_FLOTA:
             errores.append(f"flota, fila {r['_fila']}: estado desconocido.")
         if r["id_frente"] not in frentes:
-            errores.append(f"flota, fila {r['_fila']}: el frente no existe.")
+            errores.append(f"flota, fila {r['_fila']}: el campo no existe.")
     for r in t["rutas"]:
         if r["estado"] not in _ESTADOS_RUTA:
             errores.append(f"rutas, fila {r['_fila']}: estado desconocido.")
         if r["destino"] not in frentes:
-            errores.append(f"rutas, fila {r['_fila']}: el frente de destino no existe.")
+            errores.append(f"rutas, fila {r['_fila']}: el campo de destino no existe.")
         if not r["tiempo_min"] > 0 or not 1 <= r["riesgo_base"] <= 5:
             errores.append(f"rutas, fila {r['_fila']}: tiempo o riesgo fuera de rango.")
         if r["es_principal"].lower() not in ("si", "sí", "no"):
@@ -211,9 +213,9 @@ def _armar(t, frentes, hoy):
     for c in t["consumos"]:
         k = (c["id_frente"], c["id_insumo"], c["fecha"].isoformat())
         x = diario.setdefault(k, {"id_frente": k[0], "id_insumo": k[1], "fecha": k[2],
-                                  "cantidad": 0, "etapas": 0})
+                                  "cantidad": 0, "hectareas": 0})
         x["cantidad"] += c["cantidad"]
-        x["etapas"] += c["etapas"] or 0
+        x["hectareas"] += c["hectareas"] or 0
 
     flota = [{k: e[k] for k in ("id_equipo", "id_frente", "tipo", "id_insumo", "capacidad",
                                 "viajes_dia_max", "estado")} for e in t["flota"]]

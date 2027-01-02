@@ -35,6 +35,12 @@ El repositorio `sosten` y su demo siguen intactos.
 - Riesgo de ruta = base + viento (≥50: 1, ≥70: 2) + lluvia (≥3 mm: 1; ≥10 mm en ripio o tierra: 2), máximo 5.
 - Agotamiento: 2.000 remuestreos del consumo diario observado, sin reposición; mínimo 7 días de datos.
 
+## Módulo de insumos (agro)
+
+El escenario de demostración es agro y ficticio (campos, depósito, gasoil, semilla, fertilizante y
+agroquímicos). El motor es el de SOSTÉN; su paridad con las vistas SQL se prueba con el escenario
+original en `tests/datos/sosten_original.json`. El simulador escala el consumo con las hectáreas por día.
+
 ## Volver atrás
 
 La versión anterior a la fusión está en la rama `respaldo/pre-fusion`. Revertir el merge en
