@@ -38,7 +38,7 @@ def _sustento(d):
         return {"datos": "Tu archivo de operaciones (datos reales cargados)",
                 "fecha": f"{d['hoy']} · último consumo cargado {d['ultimo_consumo']}",
                 "confianza": "Según lo que cargaste; ARGO valida el formato, no la veracidad"}
-    return {"datos": "Escenario de sostenimiento SOSTÉN (SINTÉTICO, ficticio)",
+    return {"datos": "Escenario agro de demostración (SINTÉTICO, ficticio)",
             "fecha": d["hoy"],
             "confianza": "Cálculo exacto sobre datos ficticios: no sirve para operar"}
 

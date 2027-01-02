@@ -8,6 +8,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from operaciones import datos, motor
 
+# Paridad del motor: escenario original de SOSTÉN (ARENA -> FERT, etapas -> hectareas)
+AGRO = datos.ARCHIVO
+datos.ARCHIVO = Path(__file__).parent / "datos" / "sosten_original.json"
 snap = json.loads(datos.ARCHIVO.read_text(encoding="utf-8"))
 base = date.fromisoformat(snap["generado_en"][:10])
 d = datos.cargar(base)
@@ -51,7 +54,7 @@ assert otro[0]["fecha_quiebre"] >= "2027-03-15"
 copia = copy.deepcopy(d)
 sin = {p["id_insumo"]: p for p in motor.proyectar(d, "FS-01", camiones=0)}
 con = {p["id_insumo"]: p for p in motor.proyectar(d, "FS-01", camiones=0, gasoil_urgente=60)}
-assert sin["ARENA"]["capacidad_dia"] == 0 and sin["ARENA"]["cero_h"] is not None
+assert sin["FERT"]["capacidad_dia"] == 0 and sin["FERT"]["cero_h"] is not None
 assert con["GASOIL"]["serie"][-1][1] >= sin["GASOIL"]["serie"][-1][1]
 cerrada = {p["id_insumo"]: p for p in motor.proyectar(d, "FS-01", variante=False)}
 assert cerrada["GASOIL"]["ruta_cerrada"] and cerrada["GASOIL"]["capacidad_dia"] == 0
@@ -62,10 +65,10 @@ fila = next(r for r in t["autonomia"] if r["id_frente"] == "FS-01" and r["id_ins
 m = motor.montecarlo_agotamiento(d, "FS-01", "GASOIL", fila["cantidad_actual"])
 assert m == motor.montecarlo_agotamiento(d, "FS-01", "GASOIL", fila["cantidad_actual"])
 assert m["p10"] <= m["p50"] <= m["p90"] and abs(m["p50"] - fila["dias_autonomia"]) < 0.3, (m, fila)
-assert motor.montecarlo_agotamiento(d, "BASE-ANE", "ARENA", 100) is None
+assert motor.montecarlo_agotamiento(d, "BASE-ANE", "FERT", 100) is None
 s = motor.sensibilidad(fila)
 assert s[-20] > s[0] > s[20] and abs(s[0] - fila["dias_autonomia"]) < 0.011
-assert motor.tendencia(d, "FS-01", "ARENA") is not None
+assert motor.tendencia(d, "FS-01", "FERT") is not None
 
 # Validación: detecta duplicados, negativos y umbrales rotos
 malo = copy.deepcopy(snap)
@@ -112,8 +115,8 @@ def recorrer(mios, frentes_):
     for f in frentes_:
         for salida in ("ops-autonomia", "ops-flota", "ops-prediccion"):
             llamar(salida, f, mios)
-        etapas, camiones = llamar("sim-etapas", f, mios)
-        llamar("sim-resultado", f, etapas, camiones, "auto", 60, mios)
+        ha, camiones = llamar("sim-hectareas", f, mios)
+        llamar("sim-resultado", f, ha, camiones, "auto", 60, mios)
     for salida in ("ops-resumen", "ops-ambiente", "ops-decision", "ops-calidad"):
         llamar(salida, None, mios)
     llamar("sim-origen", mios)
@@ -121,7 +124,13 @@ def recorrer(mios, frentes_):
     llamar("asis-respuesta", 1, "Informe", None, mios)
 
 
-recorrer(None, [i["id_frente"] for i in t["indice"]])
+# El panel usa el escenario agro
+datos.ARCHIVO = AGRO
+agro = datos.cargar()
+assert agro["errores"] == [], agro["errores"]
+recorrer(None, [i["id_frente"] for i in motor.tablero(agro)["indice"]])
+assert motor.hectareas_promedio(agro, "C1") > 0
+assert {p["id_insumo"] for p in motor.proyectar(agro, "C1")} == {"GASOIL", "SEMILLA", "FERT", "AGRO"}
 
 # Acceso opcional con clave
 from flask import Flask

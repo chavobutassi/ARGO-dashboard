@@ -862,7 +862,7 @@ app.layout = html.Div(
 
                         # Zona agroclimática
                         dcc.Dropdown(
-                            id="zona-selector",
+                            id="zona-selector", searchable=False,
                             options=[
                                 {"label": "Pampa Húmeda",         "value": "pampa_humeda"},
                                 {"label": "Córdoba Sur",           "value": "cordoba_sur"},
@@ -880,7 +880,7 @@ app.layout = html.Div(
 
                         # Cultivo
                         dcc.Dropdown(
-                            id="cultivo-selector",
+                            id="cultivo-selector", searchable=False,
                             options=[
                                 {"label": "Soja",     "value": "soja"},
                                 {"label": "Maíz",     "value": "maiz"},
@@ -895,7 +895,7 @@ app.layout = html.Div(
 
                         # Campaña
                         dcc.Dropdown(
-                            id="campaña-selector",
+                            id="campaña-selector", searchable=False,
                             options=[{"label": f"Campaña {etiqueta}", "value": valor}
                                      for valor, etiqueta in CAMPANIAS],
                             value=CAMPANIA_ACTUAL,

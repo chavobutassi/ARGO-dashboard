@@ -16,7 +16,7 @@ MODULOS = [
     ("resumen", "Resumen ejecutivo"),
     ("agro", "Inteligencia agro"),
     ("riesgo", "Riesgos"),
-    ("logistica", "Sostenimiento"),
+    ("logistica", "Insumos"),
     ("flota", "Flota y transporte"),
     ("ambiente", "Ambiente"),
     ("prediccion", "Predicción"),
@@ -109,8 +109,8 @@ def modulos(ui: Ui):
              "border": f"1px solid {ui.c['borde']}"}
     return [
         bloque(("resumen",), html.Div(id="ops-resumen")),
-        bloque(_OPERACIONES, ui.tarjeta("Frente", [dcc.Dropdown(
-            id="ops-frente", clearable=False, value=frentes[0]["id_frente"],
+        bloque(_OPERACIONES, ui.tarjeta("Campo o depósito", [dcc.Dropdown(
+            id="ops-frente", clearable=False, searchable=False, value=frentes[0]["id_frente"],
             options=[{"label": f["frente"], "value": f["id_frente"]} for f in frentes],
             style={"fontSize": "13px"})], sintetico=False)),
         bloque(("logistica", "datos"), ui.tarjeta("Usar mis datos", [
@@ -136,21 +136,21 @@ def modulos(ui: Ui):
         bloque(("prediccion",), html.Div(id="ops-prediccion")),
         bloque(("simulacion",), ui.tarjeta("Simulador de reposición a 5 días", [
             html.Div(id="sim-origen"),
-            html.Div("Etapas de fractura por día (solo sets)", style=control),
-            dcc.Slider(id="sim-etapas", min=0, max=12, step=1, value=None,
-                       marks={i: str(i) for i in range(0, 13, 3)}),
-            html.Div("Camiones areneros operativos", style=control),
-            dcc.Slider(id="sim-camiones", min=0, max=30, step=1, value=None,
-                       marks={i: str(i) for i in range(0, 31, 5)}),
+            html.Div("Hectáreas trabajadas por día", style=control),
+            dcc.Slider(id="sim-hectareas", min=0, max=300, step=1, value=None,
+                       marks={i: str(i) for i in range(0, 301, 50)}),
+            html.Div("Camiones de fertilizante operativos", style=control),
+            dcc.Slider(id="sim-camiones", min=0, max=8, step=1, value=None,
+                       marks={i: str(i) for i in range(0, 9, 2)}),
             html.Div("Ruta", style=control),
             dcc.RadioItems(id="sim-ruta", value="auto", inline=True,
                            options=[{"label": "Según estado", "value": "auto"},
                                     {"label": "Principal", "value": "principal"},
                                     {"label": "Variante", "value": "variante"}],
                            labelStyle={**ui.texto, "marginRight": "12px"}),
-            html.Div("Despacho urgente de gasoil (m³)", style=control),
-            dcc.Slider(id="sim-gasoil", min=0, max=120, step=30, value=0,
-                       marks={i: str(i) for i in range(0, 121, 30)}),
+            html.Div("Despacho urgente de gasoil (litros)", style=control),
+            dcc.Slider(id="sim-gasoil", min=0, max=6000, step=1500, value=0,
+                       marks={i: str(i) for i in range(0, 6001, 1500)}),
             html.Div(id="sim-resultado", style={"marginTop": "12px"}),
         ], sintetico=False)),
         bloque(("decision",), html.Div(id="ops-decision")),
@@ -163,7 +163,7 @@ def modulos(ui: Ui):
                           placeholder="Ej.: ¿Qué hago ahora?", style={
                               "flex": "1", "minWidth": "0", "padding": "8px", "borderRadius": "8px",
                               "border": f"1px solid {ui.c['borde']}", "color": ui.c["texto"],
-                              "backgroundColor": "#0A1424", "fontSize": "13px"}),
+                              "backgroundColor": "#0A1424", "fontSize": "16px"}),
                 html.Button("Preguntar", id="asis-boton", style={
                     "borderRadius": "8px", "border": "none", "padding": "8px 14px",
                     "backgroundColor": ui.c["azul"], "color": "#fff", "cursor": "pointer"}),
@@ -214,7 +214,7 @@ def registrar(app, ui: Ui):
         if base.activa() and not base.guardar(d, _usuario()):
             return no_update, html.Div("No se cargó: la base central no responde. Probá de nuevo.",
                                        style={**ui.texto, "color": ui.c["CRITICO"]})
-        return d, html.Div(f"Cargado: {len(d['frentes'])} frentes, {len(d['v_autonomia'])} "
+        return d, html.Div(f"Cargado: {len(d['frentes'])} campos, {len(d['v_autonomia'])} "
                            f"insumos, {len(d['v_consumo_diario'])} días de consumo.",
                            style={**ui.texto, "color": ui.c["BAJO"]})
 
@@ -238,7 +238,7 @@ def registrar(app, ui: Ui):
                 *[html.Div(x, style=ui.texto) for x in agro["lineas"]],
                 html.Div(agro["confianza"], style=ui.gris),
                 html.A("Ver riesgos →", href="#mod-riesgo", style=ui.gris)], sintetico=False),
-            ui.tarjeta("Operaciones de campo", [
+            ui.tarjeta("Insumos en los campos", [
                 html.Div(f"{peor['frente']} se queda sin {peor['insumo'].lower()} en "
                          f"{peor['dias_autonomia']:.1f} días si no se repone." if peor
                          else "Sin consumos en los últimos 7 días: no se puede proyectar.",
@@ -261,7 +261,7 @@ def registrar(app, ui: Ui):
                   ui.estado(r["semaforo"], _COLOR_SEMAFORO[r["semaforo"]])]
                  for r in t["autonomia"] if r["id_frente"] == frente]
         return ui.tarjeta("Autonomía por insumo", [
-            html.Div(f"Índice de sostenimiento {ind['indice'] * 100:.0f} % — {ind['estado']}",
+            html.Div(f"Índice de abastecimiento {ind['indice'] * 100:.0f} % — {ind['estado']}",
                      style={**ui.texto, "marginBottom": "8px"}),
             ui.tabla(["Insumo", "Stock", "Consumo/día", "Días", "Estado"], filas),
             html.Div("Consumo: total de los últimos 7 días sobre días operados.", style=ui.gris)],
@@ -337,14 +337,14 @@ def registrar(app, ui: Ui):
                 ui.tabla(["Insumo", "-20 %", "-10 %", "Actual", "+10 %", "+20 %"], sens)], d=d),
         ])
 
-    @app.callback(Output("sim-etapas", "value"), Output("sim-camiones", "value"),
+    @app.callback(Output("sim-hectareas", "value"), Output("sim-camiones", "value"),
                   Input("ops-frente", "value"), propios)
     def valores_iniciales(frente, mios):
         d = _datos(mios)
-        etapas = motor.etapas_promedio(d, frente)
+        hectareas = motor.hectareas_promedio(d, frente)
         camiones = [e for e in d["flota"]
-                    if e["id_frente"] == frente and e["id_insumo"] == "ARENA"]
-        return (None if etapas is None else round(etapas),
+                    if e["id_frente"] == frente and e["id_insumo"] == "FERT"]
+        return (None if hectareas is None else round(hectareas),
                 sum(e["estado"] == "Operativo" for e in camiones) if camiones else None)
 
     @app.callback(Output("sim-origen", "children"), propios)
@@ -352,18 +352,18 @@ def registrar(app, ui: Ui):
         return ui.sintetico(_datos(mios))
 
     @app.callback(Output("sim-resultado", "children"),
-                  Input("ops-frente", "value"), Input("sim-etapas", "value"),
+                  Input("ops-frente", "value"), Input("sim-hectareas", "value"),
                   Input("sim-camiones", "value"), Input("sim-ruta", "value"),
                   Input("sim-gasoil", "value"), propios)
-    def simular(frente, etapas, camiones, ruta, gasoil, mios):
-        p = motor.proyectar(_datos(mios), frente, etapas=etapas, camiones=camiones,
+    def simular(frente, hectareas, camiones, ruta, gasoil, mios):
+        p = motor.proyectar(_datos(mios), frente, hectareas=hectareas, camiones=camiones,
                             variante={"auto": None, "principal": False, "variante": True}[ruta],
                             gasoil_urgente=gasoil or 0)
         if not p:
             return html.Div("Sin consumos suficientes para simular este frente.", style=ui.gris)
         primero = min((x for x in p if x["cero_h"] is not None),
                       key=lambda x: x["cero_h"], default=None)
-        veredicto = (f"El frente se queda sin {primero['insumo'].lower()} en {primero['cero_h']} h."
+        veredicto = (f"El campo se queda sin {primero['insumo'].lower()} en {primero['cero_h']} h."
                      if primero else "Llega a los 5 días sin quedarse sin insumos.")
         if p and p[0]["ruta_cerrada"]:
             veredicto += " La ruta elegida está cerrada."

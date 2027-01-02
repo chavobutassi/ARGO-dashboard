@@ -11,8 +11,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from math import floor
 from statistics import mean
 
-# Fracción del consumo que escala con las etapas de fractura por día
-ESCALA_ETAPAS = {"ARENA": 1, "AGUA": 1, "QUIM": 1, "GASOIL": 0.35}
+# Fracción del consumo que escala con las hectáreas trabajadas por día
+ESCALA_HECTAREAS = {"SEMILLA": 1, "FERT": 1, "AGRO": 1, "GASOIL": 0.6}
 _BASE_STOCK = ("id_frente", "frente", "tipo_frente", "id_insumo", "insumo", "categoria",
                "unidad", "critico", "cantidad_actual", "umbral_critico",
                "stock_minimo", "stock_objetivo", "consumo_plan_dia")
@@ -182,14 +182,17 @@ def acciones(aut, balance, rts, indice) -> list[dict]:
 
 
 # ── Simulación y predicción ─────────────────────────────────
-def etapas_promedio(d: dict, id_frente: str):
-    dias = sorted((c for c in d["v_consumo_diario"] if c["id_frente"] == id_frente
-                   and c["id_insumo"] == "ARENA" and (c["etapas"] or 0) > 0),
-                  key=lambda c: c["fecha"], reverse=True)[:7]
-    return mean(c["etapas"] for c in dias) if dias else None
+def hectareas_promedio(d: dict, id_frente: str):
+    """Hectáreas por día de los últimos 7 días con trabajo registrado."""
+    por_dia = {}
+    for c in d["v_consumo_diario"]:
+        if c["id_frente"] == id_frente and (c.get("hectareas") or 0) > 0:
+            por_dia[c["fecha"]] = max(por_dia.get(c["fecha"], 0), c["hectareas"])
+    dias = sorted(por_dia, reverse=True)[:7]
+    return mean(por_dia[f] for f in dias) if dias else None
 
 
-def proyectar(d, id_frente, etapas=None, camiones=None, variante=None,
+def proyectar(d, id_frente, hectareas=None, camiones=None, variante=None,
               gasoil_urgente=0, horas=120, paso=2) -> list[dict]:
     """
     Proyecta el stock de un frente con la flota trabajando (simulador original).
@@ -205,8 +208,8 @@ def proyectar(d, id_frente, etapas=None, camiones=None, variante=None,
     cerrada = bool(ruta and ruta["estado"] == "Cerrada")
     factor = 1 if not ruta or not principal else (
         0 if cerrada else principal["tiempo_min"] / ruta["tiempo_min"])
-    etapas_ref = etapas_promedio(d, id_frente)
-    etapas_ref = None if etapas_ref is None else round(etapas_ref)
+    ha_ref = hectareas_promedio(d, id_frente)
+    ha_ref = None if ha_ref is None else round(ha_ref)
     llegada = ruta["tiempo_min"] / 60 if ruta else 3
 
     salida = []
@@ -217,14 +220,13 @@ def proyectar(d, id_frente, etapas=None, camiones=None, variante=None,
                    and e["id_insumo"] == r["id_insumo"]]
         cap = sum((e["capacidad"] or 0) * (e["viajes_dia_max"] or 0)
                   for e in equipos if e["estado"] == "Operativo")
-        if r["id_insumo"] == "ARENA" and equipos and camiones is not None:
+        if r["id_insumo"] == "FERT" and equipos and camiones is not None:
             cap = camiones * (equipos[0]["capacidad"] * equipos[0]["viajes_dia_max"])
-        if not any(e["tipo"] == "Bombeo de acueducto" for e in equipos):
-            cap *= factor
+        cap *= factor
         demanda = r["consumo_real_dia"] or r["consumo_plan_dia"]
-        if etapas is not None and etapas_ref:
-            k = ESCALA_ETAPAS.get(r["id_insumo"], 0)
-            demanda *= 1 - k + k * etapas / etapas_ref
+        if hectareas is not None and ha_ref:
+            k = ESCALA_HECTAREAS.get(r["id_insumo"], 0)
+            demanda *= 1 - k + k * hectareas / ha_ref
 
         stock, cero, minimo, serie = r["cantidad_actual"], None, None, []
         for h in range(0, horas + 1, paso):

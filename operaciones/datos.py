@@ -1,9 +1,8 @@
 """
-Datos del módulo de sostenimiento (proveniente de SOSTÉN).
+Datos del módulo de insumos (el motor proviene de SOSTÉN).
 
-ESCENARIO SINTÉTICO: la operadora, los bloques, la flota y el stock son
-ficticios. Es una copia del snapshot de chavobutassi/sosten y sus fechas se
-corren al día de hoy. Nunca debe mezclarse con datos reales ni presentarse
+ESCENARIO SINTÉTICO: los campos, la flota, los caminos y el stock son
+ficticios. Las fechas de consumo se corren al día de hoy. Nunca debe mezclarse con datos reales ni presentarse
 como tal: por eso toda la salida lleva la etiqueta ORIGEN.
 """
 import copy
@@ -12,7 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ORIGEN = "sintético"
-FUENTE = "Escenario de demostración SOSTÉN (ficticio)"
+FUENTE = "Escenario agro de demostración (ficticio)"
 ARCHIVO = Path(__file__).with_name("escenario.json")
 
 _TABLAS = ("frentes", "flota", "v_consumo_diario", "v_rutas_estado",

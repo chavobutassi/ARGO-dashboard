@@ -3,6 +3,30 @@
    en el diccionario queda en español. */
 (function () {
   var DICCIONARIOS = { en: {
+ "Insumos": "Supplies",
+ "Insumos en los campos": "Field supplies",
+ "Campo o depósito": "Field or depot",
+ "Depósito central": "Central depot",
+ "Hectáreas trabajadas por día": "Hectares worked per day",
+ "Camiones de fertilizante operativos": "Operational fertiliser trucks",
+ "Despacho urgente de gasoil (litros)": "Urgent diesel delivery (litres)",
+ "Semilla de soja": "Soybean seed",
+ "Fertilizante": "Fertiliser",
+ "Agroquímicos": "Agrochemicals",
+ "Camión de fertilizante": "Fertiliser truck",
+ "Cisterna de gasoil": "Diesel tanker",
+ "Camión de semillas": "Seed truck",
+ "Utilitario de agroquímicos": "Agrochemical van",
+ "Tractor": "Tractor",
+ "Sembradora": "Seeder",
+ "Pulverizadora": "Sprayer",
+ "Camino rural La Esperanza": "La Esperanza rural road",
+ "Alternativa por ripio (La Esperanza)": "Gravel detour (La Esperanza)",
+ "Ruta provincial a Don Julio": "Provincial road to Don Julio",
+ "Camino a El Ombú": "Road to El Ombú",
+ "Acceso a Las Acacias": "Las Acacias access road",
+ "Datos: Escenario agro de demostración (SINTÉTICO, ficticio)": "Data: farm demo scenario (SYNTHETIC, fictitious)",
+ "Origen: Escenario agro de demostración (ficticio). Generado el #-#-#; las fechas de consumo se corren a hoy. No se actualiza desde una fuente real.": "Origin: farm demo scenario (fictitious). Generated #-#-#; consumption dates are shifted to today. Not updated from any real source.",
   "Sin datos cargados para esta tabla.": "No data loaded for this table.",
   "No cargaste datos de flota: no se puede saber si alcanza.": "No fleet data loaded: cannot tell whether it is enough.",
   "No cargaste datos de rutas.": "No route data loaded.",
@@ -45,10 +69,8 @@
  "Actual": "Current",
  "Actualizado #:#": "Updated #:#",
  "Actualizar": "Refresh",
- "Aditivos químicos": "Chemical additives",
  "Adverso P#": "Adverse P#",
  "Agro — datos reales": "Agriculture — real data",
- "Agua de fractura": "Frac water",
  "Alertas activas": "Active alerts",
  "Alertas activas (#)": "Active alerts (#)",
  "Alquiler (USD/ha)": "Rent (USD/ha)",
@@ -57,7 +79,6 @@
  "Altos": "High",
  "Ambiente": "Environment",
  "Análisis profundo": "Deep analysis",
- "Arena de fractura": "Frac sand",
  "Asistente": "Assistant",
  "Asistente de consultas": "Query assistant",
  "Autonomía por insumo": "Days of supply by item",
@@ -66,8 +87,6 @@
  "BAJO #/#": "LOW #/#",
  "Baja aptitud": "Low suitability",
  "Bajo": "Low",
- "Bomba de fractura": "Frac pump",
- "Bombeo de acueducto": "Pipeline pumping",
  "Brasil": "Brazil",
  "CRÍTICO > #": "CRITICAL > #",
  "Caida": "Drop",
@@ -77,11 +96,8 @@
  "Calendario": "Calendar",
  "Calendario de siembra y cosecha": "Sowing and harvest calendar",
  "Calidad de datos": "Data quality",
- "Camino principal Loma Alta": "Loma Alta main road",
- "Camiones areneros operativos": "Operational sand trucks",
  "Camiones disponibles": "Available trucks",
  "Camiones, silos e índice de Palmer": "Trucks, silos and Palmer index",
- "Camión arenero": "Sand truck",
  "Camión de químicos": "Chemical truck",
  "Campaña #/#": "Season #/#",
  "Canadá": "Canada",
@@ -95,7 +111,6 @@
  "Cargar datos:": "Enter data:",
  "Catástrofe P#": "Catastrophe P#",
  "Cerrada": "Closed",
- "Cisterna de gasoil": "Diesel tanker",
  "Clima de las zonas de operación": "Weather in operating areas",
  "Clima — Open-Meteo": "Weather — Open-Meteo",
  "Climatico": "Climate",
@@ -124,7 +139,6 @@
  "Demorado": "Delayed",
  "Descargar plantilla": "Download template",
  "Desempeño vs objetivo": "Performance vs target",
- "Despacho urgente de gasoil (m³)": "Urgent diesel delivery (m³)",
  "Disponibilidad de flota": "Fleet availability",
  "Distancia": "Distance",
  "Distribución por nivel": "Distribution by level",
@@ -145,7 +159,6 @@
  "Estado por categoría": "Status by category",
  "Estados Unidos": "United States",
  "Estrategia cultivo": "Crop strategy",
- "Etapas de fractura por día (solo sets)": "Frac stages per day (frac sets only)",
  "Factores evaluados": "Factors assessed",
  "de # puntos evaluados": "of # assessed points",
  "Fecha: #/#/# #:#": "Date: #/#/# #:#",
@@ -320,11 +333,6 @@
  "Validación: sin errores (duplicados, negativos, umbrales, unidades).": "Validation: no errors (duplicates, negatives, thresholds, units).",
  "Valores manuales (opcional)": "Manual values (optional)",
  "Variante": "Detour",
- "Variante picada norte": "North track detour",
- "Variante picada norte (camp.)": "North track detour (camp)",
- "Acceso campamento Loma Alta": "Loma Alta camp access",
- "Campamento Loma Alta": "Loma Alta camp",
- "Set de fractura # · Loma Alta": "Frac set # · Loma Alta",
  "Venta": "Sale",
  "Ventana logística (# días)": "Logistics window (# days)",
  "Ver decisiones →": "See decisions →",
@@ -423,8 +431,8 @@
   "{0} runs out of {1} in {2} days without resupply."
  ],
  [
-  "^El frente se queda sin (.+) en ([\\d.]+) h\\.$",
-  "The site runs out of {0} in {1} h."
+  "^El campo se queda sin (.+) en ([\\d.]+) h\\.$",
+  "The field runs out of {0} in {1} h."
  ],
  [
   "^(.+) opera en condiciones normales \\((\\d+)/100\\)\\.$",
@@ -459,8 +467,8 @@
   "CBOT USD {0}/t · percentile {1} (range USD {2})"
  ],
  [
-  "^Índice de sostenimiento (\\d+) % — (.+)$",
-  "Sustainment index {0} % — {1}"
+  "^Índice de abastecimiento (\\d+) % — (.+)$",
+  "Supply index {0} % — {1}"
  ],
  [
   "^Índice hídrico \\((\\d+) días\\)$",
@@ -471,8 +479,8 @@
   "Your loaded data · last consumption: {0}"
  ],
  [
-  "^Cargado: (\\d+) frentes, (\\d+) insumos, (\\d+) días de consumo\\.$",
-  "Loaded: {0} sites, {1} items, {2} days of consumption."
+  "^Cargado: (\\d+) campos, (\\d+) insumos, (\\d+) días de consumo\\.$",
+  "Loaded: {0} fields, {1} items, {2} days of consumption."
  ],
  [
   "^(.+): (.+) cubre ([\\d.]+) días \\((.+)\\)$",
