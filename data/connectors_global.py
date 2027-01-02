@@ -29,6 +29,7 @@ import requests
 import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+from data import mercado_programado
 from data.unidades import FACTOR_CENTAVOS_BU_A_USD_TN, es_plausible
 
 log = logging.getLogger("argo.global")
@@ -69,6 +70,20 @@ WB_INDICADORES = {
     "AG.PRD.FOOD.XD":  "indice_produccion_alimentos", # Índice producción alimentos
     "TX.VAL.AGRI.ZS.UN": "exportaciones_agro_pct",  # % exportaciones agro
 }
+
+
+def _precio_y_cierre_previo(cuerpo: dict) -> tuple:
+    """
+    Precio y cierre de la rueda anterior desde una serie diaria de 12 meses.
+    `chartPreviousClose` no sirve acá: es el cierre previo al rango (hace un año).
+    """
+    r = cuerpo["chart"]["result"][0]
+    meta = r["meta"]
+    huso = meta.get("gmtoffset", 0)
+    dia = (meta["regularMarketTime"] + huso) // 86400
+    previos = [c for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"])
+               if c and (t + huso) // 86400 < dia]
+    return meta["regularMarketPrice"], previos[-1] if previos else None
 
 
 class ConectorGlobal:
@@ -416,6 +431,14 @@ class ConectorGlobal:
 
     def _fetch_cbot_con_variacion(self, simbolo: str, factor: float):
         """Intenta obtener precio actual y precio anterior para calcular variación."""
+        # Primero la recolección programada: Yahoo responde 429 a la IP de Render
+        try:
+            precio, prev = _precio_y_cierre_previo(
+                mercado_programado.respuesta_guardada(simbolo))
+            return precio * factor, prev * factor if prev else None
+        except (KeyError, IndexError, TypeError):
+            pass  # símbolo no recolectado o archivo viejo: consulta directa
+
         # Fuente 1: Yahoo Finance v8
         for host in ["query1", "query2"]:
             try:

@@ -755,6 +755,7 @@ class ConectorAgro:
             "descripcion":    descripcion,
             "factores":       factores,
             "cobertura_pts":  max_score,
+            "puntos_obtenidos": score,
             "timestamp":      datetime.now().isoformat(),
         }
 
