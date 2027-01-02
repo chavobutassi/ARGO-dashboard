@@ -30,9 +30,14 @@ Actualizado: 2027-01-01. **No está terminado** según los criterios de finaliza
 
 - GitHub saltea ejecuciones programadas del recolector.
 - La traducción cubre los textos revisados en pantalla; mensajes poco frecuentes (errores de carga, avisos) pueden verse en español.
-- Dependencias: flask 3.0.3 y werkzeug 3.0.6 tienen avisos de seguridad; actualizarlas exige pasar de Dash 2.17 a una versión que admita Flask 3.1.
 - El simulador usa rótulos de fractura (etapas, camiones areneros) aunque los datos cargados sean de otra actividad.
 - FAOSTAT responde 404: se muestra tabla de referencia.
+
+## Corregido en la rama `fix/fallas`
+
+- Panel de precios de Chicago: usa la recolección programada (antes consultaba Yahoo directo) y calcula la variación contra la rueda anterior.
+- Venta preliminar: muestra puntos obtenidos sobre puntos evaluados, sin normalizar a 100.
+- Librerías: Dash 3.4, Flask 3.1.3, Werkzeug 3.1.9 y requests 2.33.0 (`pip-audit` sin avisos).
 
 ## Último despliegue
 

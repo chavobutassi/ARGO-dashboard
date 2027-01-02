@@ -2750,6 +2750,13 @@ def actualizar_panel_agro_macro(zona, cultivo, campaña, _clicks, _sitrep,
                  f"{zona_labels.get(zona, zona)} · "
                  f"Campaña {campaña_labels.get(campaña, campaña)}")
 
+    # Sin cobertura suficiente no se normaliza a 100: "100/100" con la mitad de
+    # los factores sin datos se lee como certeza
+    parcial = recomendacion in ("PRELIMINAR", "SIN DATOS")
+    numero = decision.get("puntos_obtenidos", 0) if parcial else score
+    escala = (f"de {decision.get('cobertura_pts', 0)} puntos evaluados"
+              if parcial else "/100")
+
     # ── Cabecera ──────────────────────────────────────────────
     header = html.Div(
         style={"display": "flex", "alignItems": "flex-start",
@@ -2759,17 +2766,17 @@ def actualizar_panel_agro_macro(zona, cultivo, campaña, _clicks, _sitrep,
                 _lbl(f"Decisión de venta — {subtitulo}"),
                 html.Div(style={"display": "flex", "alignItems": "baseline", "gap": "6px"},
                          children=[
-                    html.Div(str(score), style={
+                    html.Div(str(numero), style={
                         "fontSize": "52px", "fontWeight": "600",
                         "color": color_rec, "lineHeight": "1",
                     }),
-                    html.Div("/100", style={"fontSize": "13px", "color": COLORES["texto2"]}),
+                    html.Div(escala, style={"fontSize": "13px", "color": COLORES["texto2"]}),
                 ]),
                 html.Div(style={
                     "height": "5px", "borderRadius": "3px",
                     "backgroundColor": COLORES["borde"], "margin": "10px 0",
                 }, children=[
-                    html.Div(style={"width": f"{score}%", "height": "100%",
+                    html.Div(style={"width": f"{numero}%", "height": "100%",
                                     "borderRadius": "3px", "backgroundColor": color_rec})
                 ]),
             ]),
